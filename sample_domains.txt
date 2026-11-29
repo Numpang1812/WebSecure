@@ -1,0 +1,6 @@
+# Safe sample domains for batch scanning (--file)
+# Only scan domains you own or have explicit permission to test.
+example.com
+badssl.com
+expired.badssl.com
+wrong.host.badssl.com
