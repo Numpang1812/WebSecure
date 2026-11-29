@@ -1,19 +1,93 @@
-# WebSecure
+# WebSecure — Web Security Inspector
 
-A web security and Python application project.
+A Python CLI security auditing tool that inspects SSL/TLS certificates, HTTP security hygiene, frontend code/secrets, and open network ports, then produces a weighted Security/Risk Score (`0–100`) and Grade (`A–F`).
+
+> **Disclaimer:** Use this tool **only** on websites and servers you own or have explicit permission to test (such as `example.com` or Nmap's authorized test host `scanme.nmap.org`).
+
+![WebSecure Flowchart](flowchart.png)
+
+---
+
+## Features & Modules
+
+| Module | What It Checks | Key Libraries |
+|---|---|---|
+| [`utils.py`](utils.py) | URL & port validation, DNS resolution, SSRF protection (`is_global_ip`, IPv4-mapped IPv6 unwrapping, per-hop redirect validation) | `ipaddress`, `socket`, `urllib.parse` |
+| [`ssl_inspector.py`](ssl_inspector.py) | CA chain trust (with unverified fallback), certificate expiry, SAN/CN wildcard hostname match, RSA key size (`< 2048-bit`), SHA-1/MD5 signatures, cipher strength, legacy TLS 1.0/1.1 | `ssl`, `cryptography` |
+| [`vuln_scanner.py`](vuln_scanner.py) | OWASP security headers (presence + value quality), cookie flags (`Secure`, `HttpOnly`, `SameSite`), HTTP→HTTPS redirect, CORS misconfiguration, dangerous HTTP methods (`OPTIONS`), soft-404 filtered exposed files (`.env`, `.git/HEAD`, `/admin`, `/backup.zip`), insecure password forms, passive reflection canary, mixed content & SRI, hardcoded frontend secrets (masked), AI/vibe-coded frontend pitfalls (`localStorage` tokens, `postMessage('*')`, inline DOM sinks, exposed `.js.map`, `localhost` URLs, `target="_blank"`), and page intel scraping (CMS generator tags, exposed emails, link counts) | `requests`, `beautifulsoup4`, `re` |
+| [`port_scanner.py`](port_scanner.py) | Optional TCP port scan for risky public services (`21` FTP, `22` SSH, `23` Telnet, `3306` MySQL, `3389` RDP, `5432` Postgres, `6379` Redis, `8080`/`8443`, `27017` MongoDB), service/version banners, and TTL-based OS hints | `python-nmap`, `scapy`, `socket` (automatic fallback) |
+| [`report.py`](report.py) | Weighted risk scoring (`0–100`), Security Score (`100 - risk`), Grade (`A–F`), color-coded terminal tables, JSON/HTML export, and scan diff comparison | `rich`, `json`, `html` |
+| [`main.py`](main.py) | CLI entry point, single-target mode, thread-safe batch scanning (`ThreadPoolExecutor` + `threading.Lock`), and `--compare` mode | `argparse`, `concurrent.futures`, `threading` |
+
+---
 
 ## Project Setup
 
 1. **Create and activate a virtual environment:**
-   ```bash
-   python -m venv venv
-   # On Windows:
-   .\venv\Scripts\activate
-   # On macOS/Linux:
-   source venv/bin/activate
+   ```powershell
+   python -m venv .venv
+   # Windows PowerShell:
+   .\.venv\Scripts\Activate.ps1
+   # macOS / Linux:
+   source .venv/bin/activate
    ```
 
-2. **Install dependencies:**
-   ```bash
+2. **Install Python dependencies:**
+   ```powershell
    pip install -r requirements.txt
    ```
+
+3. **Optional system tools (for full Nmap & Scapy features):**
+   - **Nmap:** Install Nmap (`winget install Insecure.Nmap` on Windows or `brew install nmap` on macOS) so `python-nmap` can detect service versions (`-sV`). Without it, `--ports` automatically falls back to pure-Python TCP `socket` scanning.
+   - **Scapy raw SYN packets (`--syn`):** On Windows, install **Npcap** and run your terminal as **Administrator**. Without Admin/Npcap, `--syn` gracefully falls back to Nmap or Python `socket`.
+
+---
+
+## Usage Examples
+
+```powershell
+# Basic scan (SSL + Web + Frontend checks)
+.\.venv\Scripts\python.exe main.py example.com
+
+# Include port scan (Nmap if installed, else Python socket)
+.\.venv\Scripts\python.exe main.py scanme.nmap.org --ports
+
+# Include Scapy raw TCP SYN scan + TTL OS hint (run terminal as Admin)
+.\.venv\Scripts\python.exe main.py scanme.nmap.org --syn
+
+# Export JSON and standalone HTML report
+.\.venv\Scripts\python.exe main.py example.com --json scan.json --html report.html
+
+# Batch scan multiple domains concurrently
+.\.venv\Scripts\python.exe main.py -f sample_domains.txt --json batch.json
+
+# Compare two saved JSON scans
+.\.venv\Scripts\python.exe main.py --compare old.json new.json
+
+# Debug logging
+.\.venv\Scripts\python.exe main.py example.com -v
+```
+
+---
+
+## Running Unit Tests
+
+All unit tests run completely offline (including mocked Scapy SYN-ACK/RST packet tests):
+
+```powershell
+.\.venv\Scripts\python.exe -m unittest discover -s tests -v
+```
+
+---
+
+## Risk Scoring & Grades
+
+Risk points from SSL/TLS, HTTP hygiene, frontend code, and open ports are summed and capped at `100`. Security Score is `100 - Risk Score`.
+
+| Risk Score | Security Score | Risk Level | Grade |
+|---|---|---|---|
+| `0 – 15` | `85 – 100` | Low | **A** |
+| `16 – 35` | `65 – 84` | Medium | **B** |
+| `36 – 55` | `45 – 64` | Medium | **C** |
+| `56 – 75` | `25 – 44` | High | **D** |
+| `76 – 100` | `0 – 24` | Critical | **F** |
