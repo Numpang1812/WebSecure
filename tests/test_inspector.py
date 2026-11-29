@@ -4,9 +4,12 @@ import os
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
 
+import port_scanner
+from port_scanner import classify_port, guess_os_from_ttl
 from report import calculate_risk_score, export_html
 from ssl_inspector import check_expiry, check_hostname_match
 from utils import is_global_ip, is_public_target, is_safe_redirect_url, validate_url
@@ -20,6 +23,7 @@ from vuln_scanner import (
     find_forms,
     scan_frontend_ai_pitfalls,
     scan_frontend_secrets,
+    scrape_page_intel,
 )
 
 
@@ -273,6 +277,84 @@ class TestWebSecurityInspector(unittest.TestCase):
         cats = {f["category"] for f in summary["findings"]}
         self.assertIn("Frontend Secrets", cats)
         self.assertIn("Frontend Code", cats)
+
+    def test_scrape_page_intel_extracts_generator_emails_and_links(self):
+        sample_html = (
+            '<html><head><title>Demo Shop</title>'
+            '<meta name="generator" content="WordPress 6.5.2"></head>'
+            '<body><a href="/about">About</a>'
+            '<a href="https://partner.org">Partner</a>'
+            '<a href="mailto:admin@demoshop.com">Email</a>'
+            '<p>Contact support@demoshop.com</p></body></html>'
+        )
+        intel = scrape_page_intel("https://demoshop.com/", sample_html)
+        self.assertEqual(intel["title"], "Demo Shop")
+        self.assertEqual(intel["generator"], "WordPress 6.5.2")
+        self.assertIn("admin@demoshop.com", intel["exposed_emails"])
+        self.assertIn("support@demoshop.com", intel["exposed_emails"])
+        self.assertEqual(intel["internal_links"], 1)
+        self.assertEqual(intel["external_links"], 1)
+
+    def test_port_classification_and_ttl_os_hint(self):
+        mysql_info = classify_port(3306, version="MySQL 8.0")
+        self.assertEqual(mysql_info["risk"], "High")
+        self.assertEqual(mysql_info["points"], 20)
+        https_info = classify_port(443)
+        self.assertEqual(https_info["points"], 0)
+        self.assertIn("Linux", guess_os_from_ttl(54))
+        self.assertIn("Windows", guess_os_from_ttl(120))
+
+    def test_scapy_syn_scan_mocked_offline(self):
+        if not port_scanner.HAS_SCAPY:
+            self.skipTest("Scapy not installed")
+        from scapy.all import IP, TCP
+
+        def fake_sr1(pkt, timeout=1.5, verbose=0):
+            if pkt[TCP].dport == 22:
+                return IP(src="93.184.216.34", ttl=64) / TCP(sport=22, dport=12345, flags="SA")
+            return IP(src="93.184.216.34", ttl=64) / TCP(sport=pkt[TCP].dport, dport=12345, flags="RA")
+
+        with patch("port_scanner.socket.gethostbyname", return_value="93.184.216.34"), patch(
+            "port_scanner.sr1", side_effect=fake_sr1
+        ), patch("port_scanner.send"):
+            res = port_scanner.scan_with_scapy("example.com", [22, 3306])
+
+        self.assertIsNotNone(res)
+        self.assertEqual(res["method"], "scapy")
+        self.assertEqual([p["port"] for p in res["open_ports"]], [22])
+        self.assertIn("Linux", res["os_hint"])
+
+    def test_risk_score_penalizes_open_db_ports_and_page_intel(self):
+        results = {
+            "ssl": {
+                "available": True,
+                "chain_trusted": True,
+                "hostname_match": True,
+                "expiry": {"expired": False, "status": "valid", "days_remaining": 100},
+                "tls": {"protocol": "TLSv1.3"},
+                "weak_protocols": {},
+            },
+            "web": {
+                "available": True,
+                "headers": {"present_count": 6, "total_checked": 6, "missing": [], "weak": []},
+                "cookies": [],
+                "https_redirect": {"checked": True, "redirects_to_https": True},
+                "exposed_files": [],
+                "page_intel": {"generator": "WordPress 6.5", "exposed_emails": ["a@b.com"]},
+                "reflection": {"reflections": []},
+                "server_leaks": [],
+            },
+            "ports": {
+                "available": True,
+                "method": "nmap",
+                "open_ports": [classify_port(443), classify_port(3306, version="MySQL 8.0")],
+            },
+        }
+        summary = calculate_risk_score(results)
+        self.assertEqual(summary["risk_score"], 24)
+        cats = {f["category"] for f in summary["findings"]}
+        self.assertIn("Open Ports", cats)
+        self.assertIn("Page Intel", cats)
 
 
 if __name__ == "__main__":
