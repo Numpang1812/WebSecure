@@ -1,0 +1,580 @@
+"""Module 3: Risk scoring, console formatting, JSON/HTML export, and scan comparison."""
+
+import html
+import json
+
+try:
+    from rich.console import Console
+    from rich.panel import Panel
+    from rich.table import Table
+
+    HAS_RICH = True
+except ImportError:
+    HAS_RICH = False
+
+
+def calculate_risk_score(results: dict) -> dict:
+    """Compute a weighted risk score (0-100, higher = riskier), risk level, and grade (A-F)."""
+    points = 0
+    findings = []
+
+    ssl_data = results.get("ssl", {})
+    web_data = results.get("web", {})
+
+    # 1. SSL/TLS scoring
+    if not ssl_data.get("available"):
+        points += 35
+        findings.append(
+            {
+                "severity": "High",
+                "category": "SSL/TLS",
+                "issue": f"TLS inspection failed: {ssl_data.get('error', 'unreachable')}",
+                "fix": "Ensure HTTPS is enabled on the target port with a valid TLS certificate.",
+            }
+        )
+    else:
+        cert = ssl_data.get("certificate", {})
+        if not ssl_data.get("chain_trusted"):
+            points += 25
+            issue_msg = (
+                "Certificate is self-signed and not trusted by system CA store."
+                if cert.get("is_self_signed")
+                else "Certificate chain is not trusted by system CA store."
+            )
+            findings.append(
+                {
+                    "severity": "High",
+                    "category": "SSL/TLS",
+                    "issue": issue_msg,
+                    "fix": "Install a valid certificate signed by a trusted Certificate Authority and include intermediates.",
+                }
+            )
+        if not ssl_data.get("hostname_match"):
+            points += 20
+            findings.append(
+                {
+                    "severity": "High",
+                    "category": "SSL/TLS",
+                    "issue": "Hostname does not match certificate SANs or Common Name.",
+                    "fix": "Reissue certificate with the exact domain in Subject Alternative Names (SAN).",
+                }
+            )
+        expiry = ssl_data.get("expiry", {})
+        if expiry.get("expired"):
+            points += 30
+            findings.append(
+                {
+                    "severity": "High",
+                    "category": "SSL/TLS",
+                    "issue": f"Certificate expired ({abs(expiry.get('days_remaining', 0))} days ago).",
+                    "fix": "Renew the TLS certificate immediately and automate renewals (e.g., ACME/Certbot).",
+                }
+            )
+        elif expiry.get("status") == "expiring_soon":
+            points += 10
+            findings.append(
+                {
+                    "severity": "Medium",
+                    "category": "SSL/TLS",
+                    "issue": f"Certificate expires soon ({expiry.get('days_remaining')} days left).",
+                    "fix": "Schedule certificate renewal before expiration.",
+                }
+            )
+
+        # Weak public key, signature algorithm, or cipher suite
+        key_type = cert.get("public_key_type")
+        key_bits = cert.get("public_key_bits")
+        if key_type == "RSA" and isinstance(key_bits, int) and key_bits < 2048:
+            points += 15
+            findings.append(
+                {
+                    "severity": "High",
+                    "category": "SSL/TLS",
+                    "issue": f"Weak RSA certificate key size ({key_bits}-bit).",
+                    "fix": "Reissue certificate using at least RSA 2048-bit or ECDSA P-256.",
+                }
+            )
+
+        sig_alg = (cert.get("signature_algorithm") or "").lower()
+        if "sha1" in sig_alg or "md5" in sig_alg:
+            points += 15
+            findings.append(
+                {
+                    "severity": "High",
+                    "category": "SSL/TLS",
+                    "issue": f"Weak certificate signature algorithm ({cert.get('signature_algorithm')}).",
+                    "fix": "Reissue certificate signed with SHA-256 or stronger.",
+                }
+            )
+
+        tls_info = ssl_data.get("tls", {})
+        tls_ver = tls_info.get("protocol", "")
+        if tls_ver in ("TLSv1", "TLSv1.1"):
+            points += 20
+            findings.append(
+                {
+                    "severity": "High",
+                    "category": "SSL/TLS",
+                    "issue": f"Negotiated deprecated protocol {tls_ver}.",
+                    "fix": "Disable TLS 1.0/1.1 on the server and require TLS 1.2 or TLS 1.3.",
+                }
+            )
+
+        cipher_name = (tls_info.get("cipher_name") or "").upper()
+        cipher_bits = tls_info.get("cipher_bits")
+        weak_cipher_tokens = ("RC4", "3DES", "DES", "NULL", "EXPORT")
+        if (isinstance(cipher_bits, int) and cipher_bits < 128) or any(
+            tok in cipher_name for tok in weak_cipher_tokens
+        ):
+            points += 15
+            findings.append(
+                {
+                    "severity": "High",
+                    "category": "SSL/TLS",
+                    "issue": f"Weak TLS cipher negotiated ({tls_info.get('cipher_name')}, {cipher_bits}-bit).",
+                    "fix": "Configure modern AEAD ciphers (AES-GCM or ChaCha20-Poly1305, >=128-bit).",
+                }
+            )
+
+        weak = ssl_data.get("weak_protocols", {})
+        for proto, state in weak.items():
+            if state == "enabled":
+                points += 10
+                findings.append(
+                    {
+                        "severity": "Medium",
+                        "category": "SSL/TLS",
+                        "issue": f"Server still accepts legacy {proto}.",
+                        "fix": f"Disable {proto} in server TLS configuration.",
+                    }
+                )
+
+    # 2. Web hygiene scoring
+    if not web_data.get("available"):
+        points += 20
+        findings.append(
+            {
+                "severity": "Medium",
+                "category": "HTTP",
+                "issue": f"HTTP scan failed: {web_data.get('error', 'unreachable')}",
+                "fix": "Verify target host is online and accepting HTTP/HTTPS connections.",
+            }
+        )
+    else:
+        missing_headers = web_data.get("headers", {}).get("missing", [])
+        if missing_headers:
+            points += min(len(missing_headers) * 4, 24)
+            names = ", ".join(h["header"] for h in missing_headers)
+            findings.append(
+                {
+                    "severity": "Medium" if len(missing_headers) >= 3 else "Low",
+                    "category": "Headers",
+                    "issue": f"Missing {len(missing_headers)} security header(s): {names}",
+                    "fix": "Configure web server or reverse proxy to send recommended OWASP security headers.",
+                }
+            )
+
+        weak_headers = web_data.get("headers", {}).get("weak", [])
+        if weak_headers:
+            points += min(len(weak_headers) * 3, 9)
+            for item in weak_headers:
+                findings.append(
+                    {
+                        "severity": "Low",
+                        "category": "Headers",
+                        "issue": f"Weak {item['header']}: {item['issue']}",
+                        "fix": f"Tighten {item['header']} configuration to follow OWASP recommendations.",
+                    }
+                )
+
+        for cookie in web_data.get("cookies", []):
+            if cookie.get("issues"):
+                points += 5
+                findings.append(
+                    {
+                        "severity": "Low",
+                        "category": "Cookies",
+                        "issue": f"Cookie '{cookie['name']}': {', '.join(cookie['issues'])}",
+                        "fix": "Set Secure, HttpOnly, and SameSite=Lax/Strict attributes on cookies.",
+                    }
+                )
+
+        redir = web_data.get("https_redirect", {})
+        if redir.get("checked") and not redir.get("redirects_to_https"):
+            points += 10
+            findings.append(
+                {
+                    "severity": "Medium",
+                    "category": "Transport",
+                    "issue": "HTTP (port 80) did not redirect directly to HTTPS.",
+                    "fix": "Return a 301 permanent redirect from HTTP to HTTPS.",
+                }
+            )
+
+        cors = web_data.get("cors", {})
+        if cors.get("issue"):
+            cors_sev = cors.get("severity") or "Medium"
+            points += 18 if cors_sev == "High" else 8
+            findings.append(
+                {
+                    "severity": cors_sev,
+                    "category": "CORS",
+                    "issue": cors["issue"],
+                    "fix": "Allow only explicit trusted origins in Access-Control-Allow-Origin instead of reflecting any Origin.",
+                }
+            )
+
+        dangerous_methods = web_data.get("http_methods", {}).get("dangerous", [])
+        if dangerous_methods:
+            points += 8
+            findings.append(
+                {
+                    "severity": "Medium",
+                    "category": "HTTP Methods",
+                    "issue": f"Dangerous HTTP method(s) advertised via OPTIONS: {', '.join(dangerous_methods)}.",
+                    "fix": "Disable unused HTTP methods (TRACE, PUT, DELETE, CONNECT) on the web server.",
+                }
+            )
+
+        for form_issue in web_data.get("insecure_forms", []):
+            points += 15
+            findings.append(
+                {
+                    "severity": "High",
+                    "category": "Forms",
+                    "issue": f"Password form '{form_issue['action']}' {'; '.join(form_issue['reasons'])}.",
+                    "fix": "Always submit login/password forms using POST over HTTPS.",
+                }
+            )
+
+        page_sec = web_data.get("page_security", {})
+        mixed = page_sec.get("mixed_content", [])
+        if mixed:
+            points += 8
+            findings.append(
+                {
+                    "severity": "Medium",
+                    "category": "Mixed Content",
+                    "issue": f"HTTPS page loads {len(mixed)} resource(s) over plain http:// (e.g. {mixed[0]['url']}).",
+                    "fix": "Serve all scripts, styles, images, and iframes over HTTPS.",
+                }
+            )
+
+        missing_sri = page_sec.get("missing_sri", [])
+        if missing_sri:
+            points += 3
+            findings.append(
+                {
+                    "severity": "Low",
+                    "category": "Script Safety",
+                    "issue": f"{len(missing_sri)} external script(s) missing Subresource Integrity (integrity attribute).",
+                    "fix": "Add integrity='sha384-...' and crossorigin='anonymous' to third-party <script> tags.",
+                }
+            )
+
+        secret_points = 0
+        for secret in web_data.get("frontend_secrets", []):
+            sev = secret.get("severity", "High")
+            if sev == "High":
+                secret_points += 25
+            elif sev == "Low":
+                secret_points += 5
+            else:
+                secret_points += 2
+            findings.append(
+                {
+                    "severity": sev,
+                    "category": "Frontend Secrets",
+                    "issue": f"Possible {secret['type']} exposed in frontend ({secret['preview']}) at {secret['source']}.",
+                    "fix": "Move secrets to backend environment variables and rotate any exposed credentials immediately.",
+                }
+            )
+        points += min(secret_points, 40)
+
+        pitfall_points = 0
+        for pitfall in web_data.get("frontend_ai_pitfalls", []):
+            sev = pitfall.get("severity", "Low")
+            if sev == "Medium":
+                pitfall_points += 8
+            elif sev == "Low":
+                pitfall_points += 3
+            else:
+                pitfall_points += 1
+            findings.append(
+                {
+                    "severity": sev,
+                    "category": "Frontend Code",
+                    "issue": pitfall["issue"],
+                    "fix": pitfall["fix"],
+                }
+            )
+        points += min(pitfall_points, 24)
+
+        for item in web_data.get("exposed_files", []):
+            if item["risk"] == "high":
+                points += 20
+                findings.append(
+                    {
+                        "severity": "High",
+                        "category": "Exposed Files",
+                        "issue": f"Potentially exposed sensitive path {item['path']} (HTTP {item['status']}).",
+                        "fix": "Restrict public access or remove sensitive files from web root.",
+                    }
+                )
+            elif item["risk"] == "medium":
+                points += 5
+                findings.append(
+                    {
+                        "severity": "Low",
+                        "category": "Exposed Files",
+                        "issue": f"Path {item['path']} returned HTTP {item['status']}.",
+                        "fix": "Verify whether this endpoint should be publicly accessible.",
+                    }
+                )
+
+        reflections = web_data.get("reflection", {}).get("reflections", [])
+        if reflections:
+            points += 12
+            findings.append(
+                {
+                    "severity": "Medium",
+                    "category": "Input Handling",
+                    "issue": f"Input canary reflected unencoded on {len(reflections)} GET form(s).",
+                    "fix": "Apply context-aware HTML output encoding to all user-supplied parameters.",
+                }
+            )
+
+        for leak in web_data.get("server_leaks", []):
+            points += 2
+            findings.append(
+                {
+                    "severity": "Info",
+                    "category": "Server Info",
+                    "issue": f"Header '{leak['header']}: {leak['value']}' exposes server software details.",
+                    "fix": "Suppress or minimize version details in Server / X-Powered-By headers.",
+                }
+            )
+
+    risk_score = min(points, 100)
+
+    if risk_score <= 15:
+        risk_level, grade = "Low", "A"
+    elif risk_score <= 35:
+        risk_level, grade = "Medium", "B"
+    elif risk_score <= 55:
+        risk_level, grade = "Medium", "C"
+    elif risk_score <= 75:
+        risk_level, grade = "High", "D"
+    else:
+        risk_level, grade = "Critical", "F"
+
+    return {
+        "risk_score": risk_score,
+        "security_score": 100 - risk_score,
+        "risk_level": risk_level,
+        "grade": grade,
+        "findings": findings,
+    }
+
+
+def print_report(results: dict) -> None:
+    """Print formatted security report to the terminal using rich or plain fallback."""
+    target = results.get("target", "unknown")
+    ssl_data = results.get("ssl", {})
+    web_data = results.get("web", {})
+    summary = results.get("summary", {})
+
+    if ssl_data.get("available"):
+        days = ssl_data.get("expiry", {}).get("days_remaining")
+        days_str = f"Expires in {days} days" if days is not None else "Expiry unknown"
+        if not ssl_data.get("chain_trusted"):
+            ssl_line = f"Untrusted | {days_str} | {ssl_data.get('tls', {}).get('protocol', 'N/A')}"
+        elif not ssl_data.get("hostname_match"):
+            ssl_line = f"Hostname Mismatch | {days_str} | {ssl_data.get('tls', {}).get('protocol', 'N/A')}"
+        else:
+            ssl_line = f"Valid | {days_str} | {ssl_data.get('tls', {}).get('protocol', 'N/A')}"
+    else:
+        ssl_line = f"Error ({ssl_data.get('error', 'unreachable')})"
+
+    if web_data.get("available"):
+        hdrs = web_data.get("headers", {})
+        missing_names = ", ".join(h["header"] for h in hdrs.get("missing", [])) or "None"
+        hdr_line = f"{hdrs.get('present_count', 0)}/{hdrs.get('total_checked', 6)} present (Missing: {missing_names})"
+        cookie_issues = sum(1 for c in web_data.get("cookies", []) if c.get("issues"))
+        cookie_line = f"{cookie_issues} cookie(s) with missing flags" if cookie_issues else "OK / None set"
+        exposed = [e["path"] for e in web_data.get("exposed_files", []) if e["risk"] != "info"]
+        exposed_line = ", ".join(exposed) if exposed else "None found"
+        fe_secrets = len(web_data.get("frontend_secrets", []))
+        fe_pitfalls = len(web_data.get("frontend_ai_pitfalls", []))
+        if fe_secrets or fe_pitfalls:
+            frontend_line = f"{fe_secrets} secret(s), {fe_pitfalls} code pitfall(s)"
+        else:
+            frontend_line = "No exposed secrets or pitfalls"
+    else:
+        hdr_line = f"Error ({web_data.get('error', 'unreachable')})"
+        cookie_line = "N/A"
+        exposed_line = "N/A"
+        frontend_line = "N/A"
+
+    score = summary.get("risk_score", 0)
+    sec_score = summary.get("security_score", 100 - score)
+    level = summary.get("risk_level", "Unknown")
+    grade = summary.get("grade", "?")
+
+    if HAS_RICH:
+        console = Console()
+        table = Table(title=f"Web Security Inspector Report — {target}", show_header=True)
+        table.add_column("Check", style="bold cyan", width=18)
+        table.add_column("Result")
+        table.add_row("Target", target)
+        table.add_row("SSL / TLS", ssl_line)
+        table.add_row("Security Headers", hdr_line)
+        table.add_row("Cookies", cookie_line)
+        table.add_row("Exposed Files", exposed_line)
+        table.add_row("Frontend Code", frontend_line)
+        table.add_row("Score / Grade", f"Security: {sec_score}/100 | Risk: {score}/100 ({level}) | Grade: {grade}")
+        console.print(table)
+
+        findings = summary.get("findings", [])
+        if findings:
+            ftable = Table(title="Findings & Recommended Fixes", show_header=True)
+            ftable.add_column("Severity", width=10)
+            ftable.add_column("Category", width=14)
+            ftable.add_column("Issue")
+            ftable.add_column("Fix")
+            for item in findings:
+                ftable.add_row(item["severity"], item["category"], item["issue"], item["fix"])
+            console.print(ftable)
+        else:
+            console.print(Panel("No major issues detected in this basic scan.", style="green"))
+
+        grade_style = {"A": "bold green", "B": "bold cyan", "C": "bold yellow", "D": "bold red", "F": "bold red"}.get(
+            grade, "bold white"
+        )
+        console.print(
+            Panel(
+                f"Target: {target}  |  Security Score: {sec_score}/100  |  Risk: {score}/100 ({level})  |  Grade: {grade}",
+                title="Summary",
+                style=grade_style,
+            )
+        )
+    else:
+        print("=" * 64)
+        print(f"Target:         {target}")
+        print(f"SSL:            {ssl_line}")
+        print(f"Headers:        {hdr_line}")
+        print(f"Cookies:        {cookie_line}")
+        print(f"Exposed files:  {exposed_line}")
+        print(f"Frontend code:  {frontend_line}")
+        print(f"Security score: {sec_score}/100 | Risk: {score}/100 ({level}) | Grade: {grade}")
+        print("-" * 64)
+        findings = summary.get("findings", [])
+        if findings:
+            print("Findings:")
+            for idx, item in enumerate(findings, 1):
+                print(f"  {idx}. [{item['severity']}] ({item['category']}) {item['issue']}")
+                print(f"     Fix: {item['fix']}")
+        else:
+            print("No major issues detected in this basic scan.")
+        print("=" * 64)
+
+
+def export_json(results: dict, filename: str) -> None:
+    """Write scan results dictionary to a formatted JSON file."""
+    with open(filename, "w", encoding="utf-8") as handle:
+        json.dump(results, handle, indent=2, default=str)
+
+
+def export_html(results: dict, filename: str) -> None:
+    """Generate a standalone, HTML-escaped report file."""
+    target = html.escape(str(results.get("target", "unknown")))
+    scanned_at = html.escape(str(results.get("scanned_at", "")))
+    summary = results.get("summary", {})
+    grade = html.escape(str(summary.get("grade", "?")))
+    raw_score = summary.get("risk_score", 0)
+    score = html.escape(str(raw_score))
+    sec_score = html.escape(str(summary.get("security_score", 100 - raw_score)))
+    level = html.escape(str(summary.get("risk_level", "")))
+
+    rows_html = ""
+    for item in summary.get("findings", []):
+        rows_html += (
+            "<tr>"
+            f"<td>{html.escape(item['severity'])}</td>"
+            f"<td>{html.escape(item['category'])}</td>"
+            f"<td>{html.escape(item['issue'])}</td>"
+            f"<td>{html.escape(item['fix'])}</td>"
+            "</tr>\n"
+        )
+
+    if not rows_html:
+        rows_html = "<tr><td colspan='4'>No findings recorded.</td></tr>"
+
+    document = f"""<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Security Report - {target}</title>
+  <style>
+    body {{ font-family: system-ui, sans-serif; margin: 2rem auto; max-width: 900px; color: #0f172a; line-height: 1.5; }}
+    h1 {{ margin-bottom: 0.25rem; }}
+    .meta {{ color: #475569; margin-bottom: 1.5rem; font-size: 0.9rem; }}
+    .summary {{ background: #f8fafc; border: 1px solid #cbd5e1; padding: 1rem; border-radius: 6px; margin-bottom: 1.5rem; }}
+    table {{ width: 100%; border-collapse: collapse; }}
+    th, td {{ border: 1px solid #cbd5e1; padding: 0.6rem; text-align: left; font-size: 0.9rem; }}
+    th {{ background: #f1f5f9; }}
+  </style>
+</head>
+<body>
+  <h1>Web Security Inspector Report</h1>
+  <div class="meta">Target: <strong>{target}</strong> | Scanned: {scanned_at}</div>
+  <div class="summary">
+    <strong>Grade:</strong> {grade} &nbsp;|&nbsp;
+    <strong>Security Score:</strong> {sec_score}/100 &nbsp;|&nbsp;
+    <strong>Risk Score:</strong> {score}/100 ({level})
+  </div>
+  <table>
+    <thead>
+      <tr><th>Severity</th><th>Category</th><th>Issue</th><th>Recommended Fix</th></tr>
+    </thead>
+    <tbody>
+      {rows_html}
+    </tbody>
+  </table>
+  <p style="margin-top:2rem;color:#64748b;font-size:0.8rem;">
+    Disclaimer: Educational security assessment tool. Scan only systems you own or have permission to test.
+  </p>
+</body>
+</html>
+"""
+    with open(filename, "w", encoding="utf-8") as handle:
+        handle.write(document)
+
+
+def compare_scans(old_file: str, new_file: str) -> None:
+    """Compare two saved JSON scan files and print score/finding changes."""
+    with open(old_file, "r", encoding="utf-8") as f1:
+        old_data = json.load(f1)
+    with open(new_file, "r", encoding="utf-8") as f2:
+        new_data = json.load(f2)
+
+    old_score = old_data.get("summary", {}).get("risk_score", 0)
+    new_score = new_data.get("summary", {}).get("risk_score", 0)
+    old_grade = old_data.get("summary", {}).get("grade", "?")
+    new_grade = new_data.get("summary", {}).get("grade", "?")
+    delta = new_score - old_score
+
+    old_issues = {f["issue"] for f in old_data.get("summary", {}).get("findings", [])}
+    new_issues = {f["issue"] for f in new_data.get("summary", {}).get("findings", [])}
+
+    resolved = sorted(old_issues - new_issues)
+    added = sorted(new_issues - old_issues)
+
+    print(f"Comparing: {old_data.get('target')} -> {new_data.get('target')}")
+    print(f"Risk Score: {old_score} ({old_grade}) -> {new_score} ({new_grade}) [delta: {delta:+d}]")
+    print(f"Resolved issues ({len(resolved)}):")
+    for item in resolved:
+        print(f"  - {item}")
+    print(f"New issues ({len(added)}):")
+    for item in added:
+        print(f"  + {item}")
