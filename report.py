@@ -355,6 +355,49 @@ def calculate_risk_score(results: dict) -> dict:
                 }
             )
 
+        page_intel = web_data.get("page_intel", {})
+        if page_intel.get("generator"):
+            points += 2
+            findings.append(
+                {
+                    "severity": "Info",
+                    "category": "Page Intel",
+                    "issue": f"Meta generator tag exposes CMS/framework: '{page_intel['generator']}'.",
+                    "fix": "Remove <meta name='generator'> tags to avoid leaking framework versions.",
+                }
+            )
+        exposed_emails = page_intel.get("exposed_emails", [])
+        if exposed_emails:
+            points += 2
+            findings.append(
+                {
+                    "severity": "Info",
+                    "category": "Page Intel",
+                    "issue": f"Scraped {len(exposed_emails)} email address(es) on page (e.g. {exposed_emails[0]}).",
+                    "fix": "Use contact forms or obfuscation if email harvesting/phishing is a concern.",
+                }
+            )
+
+    # 3. Optional port scan scoring (Nmap / Scapy / socket)
+    port_data = results.get("ports", {})
+    if port_data.get("available"):
+        port_points = 0
+        for p_item in port_data.get("open_ports", []):
+            p_pts = p_item.get("points", 0)
+            if p_pts <= 0:
+                continue
+            port_points += p_pts
+            ver_suffix = f" [{p_item['version']}]" if p_item.get("version") else ""
+            findings.append(
+                {
+                    "severity": p_item.get("risk", "Medium"),
+                    "category": "Open Ports",
+                    "issue": f"Port {p_item['port']}/{p_item['service']}{ver_suffix} is publicly open: {p_item['reason']}",
+                    "fix": f"Close port {p_item['port']} or restrict access via firewall/VPN.",
+                }
+            )
+        points += min(port_points, 35)
+
     risk_score = min(points, 100)
 
     if risk_score <= 15:
@@ -382,6 +425,7 @@ def print_report(results: dict) -> None:
     target = results.get("target", "unknown")
     ssl_data = results.get("ssl", {})
     web_data = results.get("web", {})
+    port_data = results.get("ports", {})
     summary = results.get("summary", {})
 
     if ssl_data.get("available"):
@@ -416,6 +460,20 @@ def print_report(results: dict) -> None:
         exposed_line = "N/A"
         frontend_line = "N/A"
 
+    ports_line = None
+    if port_data.get("available"):
+        open_list = port_data.get("open_ports", [])
+        if open_list:
+            labels = [
+                f"{p['port']}/{p['service']}" + (f" ({p['version']})" if p.get("version") else "")
+                for p in open_list
+            ]
+            ports_line = f"{', '.join(labels)} [{port_data.get('method', 'socket')}]"
+        else:
+            ports_line = f"None open [{port_data.get('method', 'socket')}]"
+        if port_data.get("os_hint"):
+            ports_line += f" | OS hint: {port_data['os_hint']}"
+
     score = summary.get("risk_score", 0)
     sec_score = summary.get("security_score", 100 - score)
     level = summary.get("risk_level", "Unknown")
@@ -432,6 +490,8 @@ def print_report(results: dict) -> None:
         table.add_row("Cookies", cookie_line)
         table.add_row("Exposed Files", exposed_line)
         table.add_row("Frontend Code", frontend_line)
+        if ports_line is not None:
+            table.add_row("Open Ports", ports_line)
         table.add_row("Score / Grade", f"Security: {sec_score}/100 | Risk: {score}/100 ({level}) | Grade: {grade}")
         console.print(table)
 
@@ -466,6 +526,8 @@ def print_report(results: dict) -> None:
         print(f"Cookies:        {cookie_line}")
         print(f"Exposed files:  {exposed_line}")
         print(f"Frontend code:  {frontend_line}")
+        if ports_line is not None:
+            print(f"Open ports:     {ports_line}")
         print(f"Security score: {sec_score}/100 | Risk: {score}/100 ({level}) | Grade: {grade}")
         print("-" * 64)
         findings = summary.get("findings", [])

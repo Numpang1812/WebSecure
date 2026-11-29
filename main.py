@@ -6,6 +6,7 @@ import threading
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime, timezone
 
+from port_scanner import scan_ports
 from report import calculate_risk_score, compare_scans, export_html, export_json, print_report
 from ssl_inspector import inspect_ssl
 from utils import is_public_target, load_domains_file, setup_logging, validate_url
@@ -16,8 +17,13 @@ DISCLAIMER = (
 )
 
 
-def run_single_scan(raw_target: str, port_override: int | None = None) -> dict:
-    """Validate target and execute SSL + HTTP inspection modules."""
+def run_single_scan(
+    raw_target: str,
+    port_override: int | None = None,
+    enable_ports: bool = False,
+    use_syn: bool = False,
+) -> dict:
+    """Validate target and execute SSL, HTTP/frontend, and optional port inspection modules."""
     parsed = validate_url(raw_target, port_override=port_override)
     allowed, reason = is_public_target(parsed["hostname"])
     if not allowed:
@@ -28,6 +34,11 @@ def run_single_scan(raw_target: str, port_override: int | None = None) -> dict:
         "error": "Skipped (target scheme is http)",
     }
     web_result = scan_web_vulnerabilities(parsed["url"])
+    port_result = (
+        scan_ports(parsed["hostname"], use_syn=use_syn)
+        if enable_ports
+        else {"available": False, "skipped": True}
+    )
 
     combined = {
         "target": parsed["url"],
@@ -36,6 +47,7 @@ def run_single_scan(raw_target: str, port_override: int | None = None) -> dict:
         "scanned_at": datetime.now(timezone.utc).isoformat(),
         "ssl": ssl_result,
         "web": web_result,
+        "ports": port_result,
     }
     combined["summary"] = calculate_risk_score(combined)
     return combined
@@ -55,6 +67,16 @@ def build_parser() -> argparse.ArgumentParser:
         nargs=2,
         metavar=("OLD_JSON", "NEW_JSON"),
         help="Compare two previously exported JSON scan reports",
+    )
+    parser.add_argument(
+        "--ports",
+        action="store_true",
+        help="Scan common web/DB/admin ports (uses Nmap if installed, else Python socket)",
+    )
+    parser.add_argument(
+        "--syn",
+        action="store_true",
+        help="Use Scapy raw TCP SYN packets for port scan (implies --ports; requires Admin + Npcap)",
     )
     parser.add_argument("-v", "--verbose", action="store_true", help="Enable debug logging")
     return parser
@@ -90,7 +112,12 @@ def main(argv: list[str] | None = None) -> int:
         print_lock = threading.Lock()
 
         def _scan_and_print(target_item: str) -> dict:
-            res = run_single_scan(target_item, args.port)
+            res = run_single_scan(
+                target_item,
+                port_override=args.port,
+                enable_ports=args.ports or args.syn,
+                use_syn=args.syn,
+            )
             with print_lock:
                 print_report(res)
             return res
@@ -114,7 +141,12 @@ def main(argv: list[str] | None = None) -> int:
         return 1
 
     try:
-        results = run_single_scan(args.target, port_override=args.port)
+        results = run_single_scan(
+            args.target,
+            port_override=args.port,
+            enable_ports=args.ports or args.syn,
+            use_syn=args.syn,
+        )
         print_report(results)
 
         if args.json_out:

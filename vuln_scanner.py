@@ -921,6 +921,75 @@ def scan_frontend_ai_pitfalls(
     return pitfalls
 
 
+def scrape_page_intel(page_url: str, html_text: str) -> dict:
+    """Use BeautifulSoup to scrape page title, CMS generator tags, emails, and link counts."""
+    if not html_text:
+        return {
+            "title": "",
+            "generator": None,
+            "exposed_emails": [],
+            "internal_links": 0,
+            "external_links": 0,
+        }
+
+    page_host = (urlparse(page_url).hostname or "").lower()
+    email_rx = re.compile(r"\b[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}\b")
+
+    title = ""
+    generator = None
+    emails = []
+    internal_links = 0
+    external_links = 0
+
+    if HAS_BS4:
+        soup = BeautifulSoup(html_text, "html.parser")
+        if soup.title and soup.title.string:
+            title = soup.title.string.strip()[:120]
+
+        gen_meta = soup.find("meta", attrs={"name": re.compile(r"^generator$", re.IGNORECASE)})
+        if gen_meta and gen_meta.get("content"):
+            generator = gen_meta["content"].strip()[:120]
+
+        for a_tag in soup.find_all("a", href=True):
+            href = a_tag["href"].strip()
+            if href.lower().startswith("mailto:"):
+                addr = href[7:].split("?", 1)[0].strip()
+                if addr and addr not in emails:
+                    emails.append(addr)
+                continue
+            parsed = urlparse(urljoin(page_url, href))
+            if parsed.scheme in ("http", "https") and parsed.hostname:
+                if parsed.hostname.lower() == page_host:
+                    internal_links += 1
+                else:
+                    external_links += 1
+
+        visible_text = soup.get_text(" ", strip=True)
+        for match in email_rx.findall(visible_text):
+            if match not in emails:
+                emails.append(match)
+    else:
+        title_match = re.search(r"(?is)<title>(.*?)</title>", html_text)
+        if title_match:
+            title = title_match.group(1).strip()[:120]
+        gen_match = re.search(
+            r'(?i)<meta[^>]+name=["\']generator["\'][^>]+content=["\']([^"\']+)["\']', html_text
+        )
+        if gen_match:
+            generator = gen_match.group(1).strip()[:120]
+        for match in email_rx.findall(html_text):
+            if match not in emails:
+                emails.append(match)
+
+    return {
+        "title": title,
+        "generator": generator,
+        "exposed_emails": emails[:10],
+        "internal_links": internal_links,
+        "external_links": external_links,
+    }
+
+
 def scan_web_vulnerabilities(url: str) -> dict:
     """Run all HTTP hygiene and basic vulnerability checks for a target URL."""
     try:
@@ -943,6 +1012,7 @@ def scan_web_vulnerabilities(url: str) -> dict:
         js_bundles = _fetch_same_origin_scripts(final_url, main_resp["text"])
         frontend_secrets_res = scan_frontend_secrets(final_url, main_resp["text"], js_bundles=js_bundles)
         ai_pitfalls_res = scan_frontend_ai_pitfalls(final_url, main_resp["text"], js_bundles=js_bundles)
+        page_intel_res = scrape_page_intel(final_url, main_resp["text"])
         reflection_res = test_reflected_input(final_url, forms_res)
         server_leaks = detect_server_info(main_resp)
 
@@ -962,6 +1032,7 @@ def scan_web_vulnerabilities(url: str) -> dict:
             "page_security": page_sec_res,
             "frontend_secrets": frontend_secrets_res,
             "frontend_ai_pitfalls": ai_pitfalls_res,
+            "page_intel": page_intel_res,
             "reflection": reflection_res,
             "server_leaks": server_leaks,
         }
