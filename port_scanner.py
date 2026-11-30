@@ -3,7 +3,7 @@
 import logging
 import shutil
 import socket
-from concurrent.futures import ThreadPoolExecutor, as_completed
+from concurrent.futures import ThreadPoolExecutor, as_completed                # AI assisted
 
 try:
     import nmap
@@ -13,15 +13,15 @@ except ImportError:
     HAS_NMAP = False
 
 try:
-    for _scapy_logger in ("scapy", "scapy.runtime", "scapy.loading"):
-        logging.getLogger(_scapy_logger).setLevel(logging.CRITICAL)
+    for _scapy_logger in ("scapy", "scapy.runtime", "scapy.loading"):           # AI assisted
+        logging.getLogger(_scapy_logger).setLevel(logging.CRITICAL)             # AI assisted
     from scapy.all import IP, TCP, send, sr1  # type: ignore
 
     HAS_SCAPY = True
 except ImportError:
     HAS_SCAPY = False
 
-logger = logging.getLogger("web_security_inspector")
+logger = logging.getLogger("web_security_inspector")                            # AI assisted
 
 # Curated ports relevant to web server attack surface assessment
 COMMON_PORTS = {
@@ -40,9 +40,9 @@ COMMON_PORTS = {
 }
 
 
-def guess_os_from_ttl(ttl: int | None) -> str:
+def guess_os_from_ttl(ttl: int | None) -> str:                              # AI assisted
     """Estimate remote OS family from IP Time-To-Live (TTL) value."""
-    if ttl is None:
+    if ttl is None:                                                         # AI assisted
         return "Unknown"
     if ttl <= 64:
         return f"Linux / Unix (TTL={ttl})"
@@ -74,12 +74,12 @@ def classify_port(port: int, service: str = "", version: str = "") -> dict:
 
 def scan_with_nmap(host: str, ports: list[int]) -> dict | None:
     """Run Nmap TCP connect + light service version scan (-sT -sV) if installed."""
-    if not HAS_NMAP or not shutil.which("nmap"):
-        return None
+    if not HAS_NMAP or not shutil.which("nmap"):                                    # AI assisted
+        return None                                                     
 
     port_arg = ",".join(str(p) for p in ports)
     try:
-        logger.debug("Running Nmap scan on %s (ports: %s)", host, port_arg)
+        logger.debug("Running Nmap scan on %s (ports: %s)", host, port_arg)         # AI assisted
         scanner = nmap.PortScanner()
         scanner.scan(host, port_arg, arguments="-sT -sV --version-light -Pn --host-timeout 25s")
         all_hosts = scanner.all_hosts()
@@ -99,7 +99,7 @@ def scan_with_nmap(host: str, ports: list[int]) -> dict | None:
                 product = info.get("product", "")
                 ver = info.get("version", "")
                 banner = f"{product} {ver}".strip()
-                open_ports.append(classify_port(port_num, service=svc_name, version=banner))
+                open_ports.append(classify_port(port_num, service=svc_name, version=banner))            # AI assisted
             elif "filtered" in state:
                 filtered_count += 1
 
@@ -126,10 +126,10 @@ def scan_with_scapy(host: str, ports: list[int], timeout: float = 1.5) -> dict |
         return None
 
     try:
-        target_ip = socket.gethostbyname(host)
-        open_ports = []
-        filtered_count = 0
-        observed_ttl = None
+        target_ip = socket.gethostbyname(host)              # AI assisted
+        open_ports = []                                     # AI assisted
+        filtered_count = 0                                  # AI assisted
+        observed_ttl = None                                 # AI assisted
 
         for port in ports:
             syn_pkt = IP(dst=target_ip) / TCP(dport=port, flags="S")
@@ -166,26 +166,26 @@ def scan_with_scapy(host: str, ports: list[int], timeout: float = 1.5) -> dict |
 def _probe_tcp_socket(host: str, port: int, timeout: float = 1.5) -> dict | None:
     """Attempt a TCP connection to a single port and grab a passive banner if offered."""
     try:
-        with socket.create_connection((host, port), timeout=timeout) as sock:
+        with socket.create_connection((host, port), timeout=timeout) as sock:           # AI assisted
             banner = ""
             if port in (21, 22, 23, 3306):
                 try:
-                    sock.settimeout(0.6)
-                    raw = sock.recv(128)
+                    sock.settimeout(0.6)                                # AI assisted
+                    raw = sock.recv(128)                                # AI assisted
                     banner = raw.decode("utf-8", errors="ignore").strip().splitlines()[0][:80]
                 except Exception:
                     banner = ""
-            return classify_port(port, version=banner)
-    except OSError:
+            return classify_port(port, version=banner)                  # AI assisted
+    except OSError:                                                     # AI assisted
         return None
 
 
 def scan_with_socket(host: str, ports: list[int], timeout: float = 1.5, fallback_note: str | None = None) -> dict:
     """Pure-Python TCP connect fallback when Nmap or Scapy raw sockets are unavailable."""
     open_ports = []
-    with ThreadPoolExecutor(max_workers=6) as executor:
-        future_map = {executor.submit(_probe_tcp_socket, host, p, timeout): p for p in ports}
-        for future in as_completed(future_map):
+    with ThreadPoolExecutor(max_workers=6) as executor:                                             # AI assisted
+        future_map = {executor.submit(_probe_tcp_socket, host, p, timeout): p for p in ports}       # AI assisted
+        for future in as_completed(future_map):                                                     # AI assisted
             res = future.result()
             if res is not None:
                 open_ports.append(res)

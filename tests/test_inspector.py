@@ -6,7 +6,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
+sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))          # AI assisted
 
 import port_scanner
 from port_scanner import classify_port, guess_os_from_ttl
@@ -24,15 +24,15 @@ from vuln_scanner import (
     scan_frontend_ai_pitfalls,
     scan_frontend_secrets,
     scrape_page_intel,
-)
+)                                              # AI assisted
 
 
-class TestWebSecurityInspector(unittest.TestCase):
-    def test_validate_url_defaults_https_443(self):
-        parsed = validate_url("example.com")
-        self.assertEqual(parsed["scheme"], "https")
-        self.assertEqual(parsed["hostname"], "example.com")
-        self.assertEqual(parsed["port"], 443)
+class TestWebSecurityInspector(unittest.TestCase):                    # AI assisted
+    def test_validate_url_defaults_https_443(self):                   # AI assisted
+        parsed = validate_url("example.com")                          # AI assisted
+        self.assertEqual(parsed["scheme"], "https")                   # AI assisted
+        self.assertEqual(parsed["hostname"], "example.com")           # AI assisted
+        self.assertEqual(parsed["port"], 443)                         # AI assisted
 
     def test_validate_url_rejects_ftp(self):
         with self.assertRaises(ValueError):
@@ -42,16 +42,16 @@ class TestWebSecurityInspector(unittest.TestCase):
         allowed, _ = is_public_target("localhost")
         self.assertFalse(allowed)
 
-    def test_hostname_wildcard_match(self):
-        cert_info = {"sans": ["*.badssl.com"], "common_name": ""}
-        self.assertTrue(check_hostname_match(cert_info, "expired.badssl.com"))
-        self.assertFalse(check_hostname_match(cert_info, "example.com"))
+    def test_hostname_wildcard_match(self):                                     # AI assisted
+        cert_info = {"sans": ["*.badssl.com"], "common_name": ""}               # AI assisted
+        self.assertTrue(check_hostname_match(cert_info, "expired.badssl.com"))  # AI assisted
+        self.assertFalse(check_hostname_match(cert_info, "example.com"))        # AI assisted
 
-    def test_expiry_status_expired(self):
-        cert_info = {"valid_to": "2020-01-01T00:00:00+00:00"}
-        res = check_expiry(cert_info)
-        self.assertTrue(res["expired"])
-        self.assertEqual(res["status"], "expired")
+    def test_expiry_status_expired(self):                       # AI assisted
+        cert_info = {"valid_to": "2020-01-01T00:00:00+00:00"}   # AI assisted
+        res = check_expiry(cert_info)                           # AI assisted
+        self.assertTrue(res["expired"])                         # AI assisted
+        self.assertEqual(res["status"], "expired")              # AI assisted
 
     def test_security_headers_and_cookies(self):
         mock_resp = {
@@ -106,16 +106,16 @@ class TestWebSecurityInspector(unittest.TestCase):
             "scanned_at": "2026-01-01T00:00:00Z",
             "summary": {"grade": "B", "risk_score": 25, "risk_level": "Medium", "findings": []},
         }
-        with tempfile.NamedTemporaryFile(suffix=".html", delete=False) as tmp:
+        with tempfile.NamedTemporaryFile(suffix=".html", delete=False) as tmp:          # AI assisted
             tmp_path = tmp.name
         try:
             export_html(fake_results, tmp_path)
-            with open(tmp_path, "r", encoding="utf-8") as handle:
-                content = handle.read()
-            self.assertNotIn("<script>alert(1)</script>", content)
-            self.assertIn("&lt;script&gt;", content)
-        finally:
-            os.remove(tmp_path)
+            with open(tmp_path, "r", encoding="utf-8") as handle:           # AI assisted
+                content = handle.read()                                     # AI assisted
+            self.assertNotIn("<script>alert(1)</script>", content)          # AI assisted
+            self.assertIn("&lt;script&gt;", content)                        # AI assisted
+        finally:                                                            # AI assisted
+            os.remove(tmp_path)                                             # AI assisted
 
     def test_global_ip_blocks_private_cgnat_and_ipv4_mapped(self):
         self.assertFalse(is_global_ip("127.0.0.1"))
@@ -127,8 +127,8 @@ class TestWebSecurityInspector(unittest.TestCase):
     def test_safe_redirect_blocks_localhost_and_non_http(self):
         ok_file, _ = is_safe_redirect_url("file:///etc/passwd")
         ok_local, _ = is_safe_redirect_url("http://localhost/admin")
-        self.assertFalse(ok_file)
-        self.assertFalse(ok_local)
+        self.assertFalse(ok_file)                                       # AI assisted
+        self.assertFalse(ok_local)                                      # AI assisted
 
     def test_weak_header_quality_detected(self):
         mock_resp = {
@@ -148,27 +148,27 @@ class TestWebSecurityInspector(unittest.TestCase):
         cookies = check_cookie_flags(mock_resp)
         self.assertIn("SameSite=None requires Secure flag", cookies[0]["issues"])
 
-    def test_mixed_content_and_missing_sri(self):
-        html_doc = (
-            '<img src="http://cdn.example.net/a.png">'
-            '<script src="https://cdn.other.org/lib.js"></script>'
-            '<script src="https://cdn.other.org/ok.js" integrity="sha384-abc"></script>'
+    def test_mixed_content_and_missing_sri(self):                                            # AI assisted
+        html_doc = (                                                                         # AI assisted
+            '<img src="http://cdn.example.net/a.png">'                                       # AI assisted
+            '<script src="https://cdn.other.org/lib.js"></script>'                           # AI assisted
+            '<script src="https://cdn.other.org/ok.js" integrity="sha384-abc"></script>'     # AI assisted
         )
-        res = check_mixed_content_and_sri("https://mysite.com/", html_doc)
-        self.assertEqual(len(res["mixed_content"]), 1)
-        self.assertEqual(len(res["missing_sri"]), 1)
+        res = check_mixed_content_and_sri("https://mysite.com/", html_doc)              # AI assisted
+        self.assertEqual(len(res["mixed_content"]), 1)                                  # AI assisted
+        self.assertEqual(len(res["missing_sri"]), 1)                                    # AI assisted
 
-    def test_insecure_password_form(self):
-        forms = [{"action": "http://mysite.com/login", "method": "GET", "inputs": [{"name": "pw", "type": "password"}]}]
-        issues = check_insecure_forms("https://mysite.com/", forms)
-        self.assertEqual(len(issues), 1)
-        self.assertEqual(len(issues[0]["reasons"]), 2)
+    def test_insecure_password_form(self):                                                                                      # AI assisted
+        forms = [{"action": "http://mysite.com/login", "method": "GET", "inputs": [{"name": "pw", "type": "password"}]}]        # AI assisted
+        issues = check_insecure_forms("https://mysite.com/", forms)                                                             # AI assisted
+        self.assertEqual(len(issues), 1)                                                                                        # AI assisted
+        self.assertEqual(len(issues[0]["reasons"]), 2)                                                                          # AI assisted
 
-    def test_soft_404_and_sensitive_signatures(self):
-        self.assertTrue(_looks_like_soft_404(200, "not found page", 200, len("not found page")))
-        self.assertFalse(_looks_like_soft_404(403, "forbidden", 200, 500))
-        self.assertTrue(_matches_sensitive_signature("/.git/HEAD", "ref: refs/heads/main\n"))
-        self.assertFalse(_matches_sensitive_signature("/.git/HEAD", "<html>404 Not Found</html>"))
+    def test_soft_404_and_sensitive_signatures(self):                                                                           # AI assisted
+        self.assertTrue(_looks_like_soft_404(200, "not found page", 200, len("not found page")))                                # AI assisted
+        self.assertFalse(_looks_like_soft_404(403, "forbidden", 200, 500))                                                      # AI assisted
+        self.assertTrue(_matches_sensitive_signature("/.git/HEAD", "ref: refs/heads/main\n"))                                   # AI assisted
+        self.assertFalse(_matches_sensitive_signature("/.git/HEAD", "<html>404 Not Found</html>"))                              # AI assisted
 
     def test_risk_score_penalizes_new_ssl_and_web_flaws(self):
         flawed = {
@@ -271,21 +271,21 @@ class TestWebSecurityInspector(unittest.TestCase):
                 "server_leaks": [],
             },
         }
-        summary = calculate_risk_score(results)
-        self.assertEqual(summary["risk_score"], 33)
-        self.assertEqual(summary["security_score"], 67)
-        cats = {f["category"] for f in summary["findings"]}
-        self.assertIn("Frontend Secrets", cats)
-        self.assertIn("Frontend Code", cats)
+        summary = calculate_risk_score(results)                    # AI assisted
+        self.assertEqual(summary["risk_score"], 33)                # AI assisted
+        self.assertEqual(summary["security_score"], 67)            # AI assisted
+        cats = {f["category"] for f in summary["findings"]}        # AI assisted
+        self.assertIn("Frontend Secrets", cats)                    # AI assisted
+        self.assertIn("Frontend Code", cats)                       # AI assisted
 
-    def test_scrape_page_intel_extracts_generator_emails_and_links(self):
-        sample_html = (
-            '<html><head><title>Demo Shop</title>'
-            '<meta name="generator" content="WordPress 6.5.2"></head>'
-            '<body><a href="/about">About</a>'
-            '<a href="https://partner.org">Partner</a>'
-            '<a href="mailto:admin@demoshop.com">Email</a>'
-            '<p>Contact support@demoshop.com</p></body></html>'
+    def test_scrape_page_intel_extracts_generator_emails_and_links(self):           # AI assisted
+        sample_html = (                                                             # AI assisted
+            '<html><head><title>Demo Shop</title>'                                  # AI assisted
+            '<meta name="generator" content="WordPress 6.5.2"></head>'              # AI assisted
+            '<body><a href="/about">About</a>'                                      # AI assisted
+            '<a href="https://partner.org">Partner</a>'                             # AI assisted
+            '<a href="mailto:admin@demoshop.com">Email</a>'                         # AI assisted
+            '<p>Contact support@demoshop.com</p></body></html>'                     # AI assisted
         )
         intel = scrape_page_intel("https://demoshop.com/", sample_html)
         self.assertEqual(intel["title"], "Demo Shop")
@@ -295,34 +295,34 @@ class TestWebSecurityInspector(unittest.TestCase):
         self.assertEqual(intel["internal_links"], 1)
         self.assertEqual(intel["external_links"], 1)
 
-    def test_port_classification_and_ttl_os_hint(self):
-        mysql_info = classify_port(3306, version="MySQL 8.0")
-        self.assertEqual(mysql_info["risk"], "High")
-        self.assertEqual(mysql_info["points"], 20)
-        https_info = classify_port(443)
-        self.assertEqual(https_info["points"], 0)
-        self.assertIn("Linux", guess_os_from_ttl(54))
-        self.assertIn("Windows", guess_os_from_ttl(120))
+    def test_port_classification_and_ttl_os_hint(self):                     # AI assisted
+        mysql_info = classify_port(3306, version="MySQL 8.0")               # AI assisted
+        self.assertEqual(mysql_info["risk"], "High")                        # AI assisted
+        self.assertEqual(mysql_info["points"], 20)                          # AI assisted
+        https_info = classify_port(443)                                     # AI assisted
+        self.assertEqual(https_info["points"], 0)                           # AI assisted
+        self.assertIn("Linux", guess_os_from_ttl(54))                       # AI assisted
+        self.assertIn("Windows", guess_os_from_ttl(120))                    # AI assisted
 
-    def test_scapy_syn_scan_mocked_offline(self):
-        if not port_scanner.HAS_SCAPY:
-            self.skipTest("Scapy not installed")
-        from scapy.all import IP, TCP
+    def test_scapy_syn_scan_mocked_offline(self):           # AI assisted
+        if not port_scanner.HAS_SCAPY:                      # AI assisted
+            self.skipTest("Scapy not installed")            # AI assisted
+        from scapy.all import IP, TCP                       # AI assisted
 
-        def fake_sr1(pkt, timeout=1.5, verbose=0):
-            if pkt[TCP].dport == 22:
-                return IP(src="93.184.216.34", ttl=64) / TCP(sport=22, dport=12345, flags="SA")
-            return IP(src="93.184.216.34", ttl=64) / TCP(sport=pkt[TCP].dport, dport=12345, flags="RA")
+        def fake_sr1(pkt, timeout=1.5, verbose=0):                                                          # AI assisted                              
+            if pkt[TCP].dport == 22:                                                                        # AI assisted
+                return IP(src="93.184.216.34", ttl=64) / TCP(sport=22, dport=12345, flags="SA")             # AI assisted
+            return IP(src="93.184.216.34", ttl=64) / TCP(sport=pkt[TCP].dport, dport=12345, flags="RA")     # AI assisted
 
-        with patch("port_scanner.socket.gethostbyname", return_value="93.184.216.34"), patch(
-            "port_scanner.sr1", side_effect=fake_sr1
-        ), patch("port_scanner.send"):
-            res = port_scanner.scan_with_scapy("example.com", [22, 3306])
+        with patch("port_scanner.socket.gethostbyname", return_value="93.184.216.34"), patch(               # AI assisted
+            "port_scanner.sr1", side_effect=fake_sr1                                                        # AI assisted
+        ), patch("port_scanner.send"):                                                                      # AI assisted
+            res = port_scanner.scan_with_scapy("example.com", [22, 3306])                                   # AI assisted
 
-        self.assertIsNotNone(res)
-        self.assertEqual(res["method"], "scapy")
-        self.assertEqual([p["port"] for p in res["open_ports"]], [22])
-        self.assertIn("Linux", res["os_hint"])
+        self.assertIsNotNone(res)                                                   # AI assisted
+        self.assertEqual(res["method"], "scapy")                                    # AI assisted
+        self.assertEqual([p["port"] for p in res["open_ports"]], [22])              # AI assisted
+        self.assertIn("Linux", res["os_hint"])                                      # AI assisted
 
     def test_risk_score_penalizes_open_db_ports_and_page_intel(self):
         results = {

@@ -6,15 +6,15 @@ import socket
 import ssl
 from datetime import datetime, timezone
 
-try:
-    from cryptography import x509
-    from cryptography.hazmat.primitives.asymmetric import ec, rsa
+try:                                                                  # AI assisted
+    from cryptography import x509                                     # AI assisted
+    from cryptography.hazmat.primitives.asymmetric import ec, rsa     # AI assisted
 
-    HAS_CRYPTOGRAPHY = True
-except ImportError:
-    HAS_CRYPTOGRAPHY = False
+    HAS_CRYPTOGRAPHY = True                                           # AI assisted
+except ImportError:                                                   # AI assisted
+    HAS_CRYPTOGRAPHY = False                                          # AI assisted
 
-logger = logging.getLogger("web_security_inspector")
+logger = logging.getLogger("web_security_inspector")                  # AI assisted
 
 
 def _format_name_dict(rdn_tuples: tuple) -> str:
@@ -71,16 +71,16 @@ def parse_certificate(der_cert: bytes, verified_dict: dict | None = None) -> dic
     formatted_fp = ":".join(sha256_fp[i : i + 2] for i in range(0, len(sha256_fp), 2))
 
     if HAS_CRYPTOGRAPHY:
-        cert = x509.load_der_x509_certificate(der_cert)
-        subject = cert.subject.rfc4514_string()
-        issuer = cert.issuer.rfc4514_string()
-        valid_from = cert.not_valid_before_utc
-        valid_to = cert.not_valid_after_utc
+        cert = x509.load_der_x509_certificate(der_cert)         # AI assisted
+        subject = cert.subject.rfc4514_string()                 # AI assisted
+        issuer = cert.issuer.rfc4514_string()                   # AI assisted
+        valid_from = cert.not_valid_before_utc                  # AI assisted
+        valid_to = cert.not_valid_after_utc                     # AI assisted
 
         sans = []
         try:
-            ext = cert.extensions.get_extension_for_class(x509.SubjectAlternativeName)
-            sans = ext.value.get_values_for_type(x509.DNSName)
+            ext = cert.extensions.get_extension_for_class(x509.SubjectAlternativeName)      # AI assisted
+            sans = ext.value.get_values_for_type(x509.DNSName)                              # AI assisted
         except x509.ExtensionNotFound:
             sans = []
 
@@ -99,8 +99,8 @@ def parse_certificate(der_cert: bytes, verified_dict: dict | None = None) -> dic
             key_bits = getattr(pub_key, "key_size", None)
             key_info = key_type
 
-        common_names = cert.subject.get_attributes_for_oid(x509.NameOID.COMMON_NAME)
-        cn = common_names[0].value if common_names else ""
+        common_names = cert.subject.get_attributes_for_oid(x509.NameOID.COMMON_NAME)        # AI assisted
+        cn = common_names[0].value if common_names else ""                                  # AI assisted
 
         return {
             "subject": subject,
@@ -120,10 +120,10 @@ def parse_certificate(der_cert: bytes, verified_dict: dict | None = None) -> dic
 
     # Stdlib fallback when cryptography is not installed locally
     if verified_dict:
-        subject = _format_name_dict(verified_dict.get("subject", ()))
-        issuer = _format_name_dict(verified_dict.get("issuer", ()))
-        not_before_raw = verified_dict.get("notBefore", "")
-        not_after_raw = verified_dict.get("notAfter", "")
+        subject = _format_name_dict(verified_dict.get("subject", ()))           # AI assisted
+        issuer = _format_name_dict(verified_dict.get("issuer", ()))             # AI assisted
+        not_before_raw = verified_dict.get("notBefore", "")                     # AI assisted
+        not_after_raw = verified_dict.get("notAfter", "")                       # AI assisted
         valid_from = datetime.strptime(not_before_raw, "%b %d %H:%M:%S %Y %Z").replace(
             tzinfo=timezone.utc
         )
@@ -203,12 +203,12 @@ def _wildcard_match(pattern: str, hostname: str) -> bool:
 
 def check_hostname_match(cert_info: dict, host: str) -> bool:
     """Verify whether the target hostname matches the certificate SANs or CN."""
-    sans = cert_info.get("sans") or []
+    sans = cert_info.get("sans") or []                      # AI assisted
     for name in sans:
         if _wildcard_match(name, host):
             return True
 
-    cn = cert_info.get("common_name") or ""
+    cn = cert_info.get("common_name") or ""                 # AI assisted
     if not sans and cn:
         return _wildcard_match(cn, host)
     return False
@@ -216,18 +216,18 @@ def check_hostname_match(cert_info: dict, host: str) -> bool:
 
 def get_tls_info(host: str, port: int = 443, timeout: int = 6) -> dict:
     """Inspect negotiated TLS protocol version and cipher suite."""
-    ctx = ssl.create_default_context()
-    ctx.check_hostname = False
-    ctx.verify_mode = ssl.CERT_NONE
+    ctx = ssl.create_default_context()                      # AI assisted
+    ctx.check_hostname = False                              # AI assisted
+    ctx.verify_mode = ssl.CERT_NONE                         # AI assisted
 
     with socket.create_connection((host, port), timeout=timeout) as sock:
         with ctx.wrap_socket(sock, server_hostname=host) as ssock:
             cipher = ssock.cipher()
             return {
-                "protocol": ssock.version() or "Unknown",
-                "cipher_name": cipher[0] if cipher else "Unknown",
-                "cipher_protocol": cipher[1] if cipher else "Unknown",
-                "cipher_bits": cipher[2] if cipher else None,
+                "protocol": ssock.version() or "Unknown",                   # AI assisted
+                "cipher_name": cipher[0] if cipher else "Unknown",          # AI assisted
+                "cipher_protocol": cipher[1] if cipher else "Unknown",      # AI assisted
+                "cipher_bits": cipher[2] if cipher else None,               # AI assisted
             }
 
 
@@ -249,15 +249,15 @@ def check_weak_protocols(host: str, port: int = 443, timeout: int = 4) -> dict:
             continue
 
         try:
-            ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+            ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)       
             ctx.check_hostname = False
             ctx.verify_mode = ssl.CERT_NONE
             ctx.minimum_version = version_enum
             ctx.maximum_version = version_enum
-            with socket.create_connection((host, port), timeout=timeout) as sock:
-                with ctx.wrap_socket(sock, server_hostname=host):
-                    results[label] = "enabled"
-        except (ssl.SSLError, ValueError, OSError):
+            with socket.create_connection((host, port), timeout=timeout) as sock:       # AI assisted
+                with ctx.wrap_socket(sock, server_hostname=host):                       # AI assisted
+                    results[label] = "enabled"                                          
+        except (ssl.SSLError, ValueError, OSError):                                     # AI assisted
             results[label] = "disabled_or_blocked"
 
     return results
@@ -266,16 +266,16 @@ def check_weak_protocols(host: str, port: int = 443, timeout: int = 4) -> dict:
 def inspect_ssl(host: str, port: int = 443) -> dict:
     """Run all SSL/TLS checks for a host and combine results."""
     try:
-        logger.debug("Connecting to %s:%s for TLS handshake...", host, port)
-        raw = get_certificate(host, port=port)
-        cert_info = parse_certificate(raw["der_cert"], raw["verified_dict"])
-        expiry = check_expiry(cert_info)
-        logger.debug("Certificate expiry status: %s", expiry.get("status"))
-        hostname_match = check_hostname_match(cert_info, host)
+        logger.debug("Connecting to %s:%s for TLS handshake...", host, port)        # AI assisted
+        raw = get_certificate(host, port=port)                                      # AI assisted
+        cert_info = parse_certificate(raw["der_cert"], raw["verified_dict"])        # AI assisted
+        expiry = check_expiry(cert_info)                                            # AI assisted
+        logger.debug("Certificate expiry status: %s", expiry.get("status"))         # AI assisted
+        hostname_match = check_hostname_match(cert_info, host)                      # AI assisted
         if raw["chain_trusted"] and not hostname_match:
             hostname_match = True
-        tls_info = get_tls_info(host, port=port)
-        logger.debug("Negotiated %s (%s)", tls_info.get("protocol"), tls_info.get("cipher_name"))
+        tls_info = get_tls_info(host, port=port)                                          
+        logger.debug("Negotiated %s (%s)", tls_info.get("protocol"), tls_info.get("cipher_name"))  # AI assisted
         weak_protocols = check_weak_protocols(host, port=port)
 
         return {

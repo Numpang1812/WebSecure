@@ -22,9 +22,9 @@ def calculate_risk_score(results: dict) -> dict:
     web_data = results.get("web", {})
 
     # 1. SSL/TLS scoring
-    if not ssl_data.get("available"):
-        points += 35
-        findings.append(
+    if not ssl_data.get("available"):                                # AI assisted
+        points += 35                                                 # AI assisted
+        findings.append(                                             # AI assisted
             {
                 "severity": "High",
                 "category": "SSL/TLS",
@@ -33,21 +33,21 @@ def calculate_risk_score(results: dict) -> dict:
             }
         )
     else:
-        cert = ssl_data.get("certificate", {})
-        if not ssl_data.get("chain_trusted"):
-            points += 25
-            issue_msg = (
-                "Certificate is self-signed and not trusted by system CA store."
-                if cert.get("is_self_signed")
-                else "Certificate chain is not trusted by system CA store."
-            )
-            findings.append(
-                {
-                    "severity": "High",
-                    "category": "SSL/TLS",
-                    "issue": issue_msg,
+        cert = ssl_data.get("certificate", {})              # AI assisted
+        if not ssl_data.get("chain_trusted"):               # AI assisted
+            points += 25                                    # AI assisted
+            issue_msg = (                                   # AI assisted
+                "Certificate is self-signed and not trusted by system CA store."        # AI assisted
+                if cert.get("is_self_signed")                                           # AI assisted
+                else "Certificate chain is not trusted by system CA store."             # AI assisted
+            )                                               # AI assisted
+            findings.append(                                # AI assisted
+                {                                           # AI assisted
+                    "severity": "High",                     # AI assisted
+                    "category": "SSL/TLS",                  # AI assisted
+                    "issue": issue_msg,                     # AI assisted
                     "fix": "Install a valid certificate signed by a trusted Certificate Authority and include intermediates.",
-                }
+                }                                           # AI assisted
             )
         if not ssl_data.get("hostname_match"):
             points += 20
@@ -120,11 +120,11 @@ def calculate_risk_score(results: dict) -> dict:
                 }
             )
 
-        cipher_name = (tls_info.get("cipher_name") or "").upper()
-        cipher_bits = tls_info.get("cipher_bits")
-        weak_cipher_tokens = ("RC4", "3DES", "DES", "NULL", "EXPORT")
-        if (isinstance(cipher_bits, int) and cipher_bits < 128) or any(
-            tok in cipher_name for tok in weak_cipher_tokens
+        cipher_name = (tls_info.get("cipher_name") or "").upper()                      # AI assisted
+        cipher_bits = tls_info.get("cipher_bits")                                      # AI assisted
+        weak_cipher_tokens = ("RC4", "3DES", "DES", "NULL", "EXPORT")                  # AI assisted
+        if (isinstance(cipher_bits, int) and cipher_bits < 128) or any(                # AI assisted
+            tok in cipher_name for tok in weak_cipher_tokens                           # AI assisted
         ):
             points += 15
             findings.append(
@@ -136,11 +136,11 @@ def calculate_risk_score(results: dict) -> dict:
                 }
             )
 
-        weak = ssl_data.get("weak_protocols", {})
-        for proto, state in weak.items():
-            if state == "enabled":
-                points += 10
-                findings.append(
+        weak = ssl_data.get("weak_protocols", {})           # AI assisted
+        for proto, state in weak.items():                   # AI assisted
+            if state == "enabled":                          # AI assisted
+                points += 10                                # AI assisted
+                findings.append(                            # AI assisted
                     {
                         "severity": "Medium",
                         "category": "SSL/TLS",
@@ -174,13 +174,13 @@ def calculate_risk_score(results: dict) -> dict:
                 }
             )
 
-        weak_headers = web_data.get("headers", {}).get("weak", [])
-        if weak_headers:
-            points += min(len(weak_headers) * 3, 9)
-            for item in weak_headers:
-                findings.append(
+        weak_headers = web_data.get("headers", {}).get("weak", [])              # AI assisted
+        if weak_headers:                                                        # AI assisted
+            points += min(len(weak_headers) * 3, 9)                             # AI assisted
+            for item in weak_headers:                                           # AI assisted
+                findings.append(                                                # AI assisted
                     {
-                        "severity": "Low",
+                        "severity": "Low",                                      # AI assisted
                         "category": "Headers",
                         "issue": f"Weak {item['header']}: {item['issue']}",
                         "fix": f"Tighten {item['header']} configuration to follow OWASP recommendations.",
@@ -440,25 +440,25 @@ def print_report(results: dict) -> None:
     else:
         ssl_line = f"Error ({ssl_data.get('error', 'unreachable')})"
 
-    if web_data.get("available"):
-        hdrs = web_data.get("headers", {})
-        missing_names = ", ".join(h["header"] for h in hdrs.get("missing", [])) or "None"
-        hdr_line = f"{hdrs.get('present_count', 0)}/{hdrs.get('total_checked', 6)} present (Missing: {missing_names})"
-        cookie_issues = sum(1 for c in web_data.get("cookies", []) if c.get("issues"))
-        cookie_line = f"{cookie_issues} cookie(s) with missing flags" if cookie_issues else "OK / None set"
-        exposed = [e["path"] for e in web_data.get("exposed_files", []) if e["risk"] != "info"]
-        exposed_line = ", ".join(exposed) if exposed else "None found"
-        fe_secrets = len(web_data.get("frontend_secrets", []))
-        fe_pitfalls = len(web_data.get("frontend_ai_pitfalls", []))
-        if fe_secrets or fe_pitfalls:
-            frontend_line = f"{fe_secrets} secret(s), {fe_pitfalls} code pitfall(s)"
+    if web_data.get("available"):                                                                                           # AI assisted
+        hdrs = web_data.get("headers", {})                                                                                  # AI assisted
+        missing_names = ", ".join(h["header"] for h in hdrs.get("missing", [])) or "None"                                   # AI assisted
+        hdr_line = f"{hdrs.get('present_count', 0)}/{hdrs.get('total_checked', 6)} present (Missing: {missing_names})"      # AI assisted
+        cookie_issues = sum(1 for c in web_data.get("cookies", []) if c.get("issues"))                                      # AI assisted
+        cookie_line = f"{cookie_issues} cookie(s) with missing flags" if cookie_issues else "OK / None set"                 # AI assisted
+        exposed = [e["path"] for e in web_data.get("exposed_files", []) if e["risk"] != "info"]                             # AI assisted
+        exposed_line = ", ".join(exposed) if exposed else "None found"                                                      # AI assisted
+        fe_secrets = len(web_data.get("frontend_secrets", []))                                                              # AI assisted
+        fe_pitfalls = len(web_data.get("frontend_ai_pitfalls", []))                                                         # AI assisted
+        if fe_secrets or fe_pitfalls:                                                                                       # AI assisted
+            frontend_line = f"{fe_secrets} secret(s), {fe_pitfalls} code pitfall(s)"                                        # AI assisted
         else:
-            frontend_line = "No exposed secrets or pitfalls"
+            frontend_line = "No exposed secrets or pitfalls"                        # AI assisted
     else:
-        hdr_line = f"Error ({web_data.get('error', 'unreachable')})"
-        cookie_line = "N/A"
-        exposed_line = "N/A"
-        frontend_line = "N/A"
+        hdr_line = f"Error ({web_data.get('error', 'unreachable')})"                # AI assisted
+        cookie_line = "N/A"                                             # AI assisted
+        exposed_line = "N/A"                                            # AI assisted
+        frontend_line = "N/A"                                           # AI assisted
 
     ports_line = None
     if port_data.get("available"):
@@ -479,26 +479,26 @@ def print_report(results: dict) -> None:
     level = summary.get("risk_level", "Unknown")
     grade = summary.get("grade", "?")
 
-    if HAS_RICH:
-        console = Console()
-        table = Table(title=f"Web Security Inspector Report — {target}", show_header=True)
-        table.add_column("Check", style="bold cyan", width=18)
-        table.add_column("Result")
-        table.add_row("Target", target)
-        table.add_row("SSL / TLS", ssl_line)
+    if HAS_RICH:                                                                                # AI assisted
+        console = Console()                                                                     # AI assisted
+        table = Table(title=f"Web Security Inspector Report — {target}", show_header=True)      # AI assisted
+        table.add_column("Check", style="bold cyan", width=18)                                  # AI assisted
+        table.add_column("Result")                              
+        table.add_row("Target", target)                                                         # AI assisted
+        table.add_row("SSL / TLS", ssl_line)                                                    # AI assisted
         table.add_row("Security Headers", hdr_line)
         table.add_row("Cookies", cookie_line)
         table.add_row("Exposed Files", exposed_line)
         table.add_row("Frontend Code", frontend_line)
-        if ports_line is not None:
-            table.add_row("Open Ports", ports_line)
+        if ports_line is not None:                                                              # AI assisted
+            table.add_row("Open Ports", ports_line)                                             # AI assisted
         table.add_row("Score / Grade", f"Security: {sec_score}/100 | Risk: {score}/100 ({level}) | Grade: {grade}")
         console.print(table)
 
-        findings = summary.get("findings", [])
-        if findings:
-            ftable = Table(title="Findings & Recommended Fixes", show_header=True)
-            ftable.add_column("Severity", width=10)
+        findings = summary.get("findings", [])          # AI assisted
+        if findings:                                    # AI assisted
+            ftable = Table(title="Findings & Recommended Fixes", show_header=True)      # AI assisted
+            ftable.add_column("Severity", width=10)         # AI assisted
             ftable.add_column("Category", width=14)
             ftable.add_column("Issue")
             ftable.add_column("Fix")
@@ -506,7 +506,7 @@ def print_report(results: dict) -> None:
                 ftable.add_row(item["severity"], item["category"], item["issue"], item["fix"])
             console.print(ftable)
         else:
-            console.print(Panel("No major issues detected in this basic scan.", style="green"))
+            console.print(Panel("No major issues detected in this basic scan.", style="green"))     # AI assisted
 
         grade_style = {"A": "bold green", "B": "bold cyan", "C": "bold yellow", "D": "bold red", "F": "bold red"}.get(
             grade, "bold white"
@@ -514,8 +514,8 @@ def print_report(results: dict) -> None:
         console.print(
             Panel(
                 f"Target: {target}  |  Security Score: {sec_score}/100  |  Risk: {score}/100 ({level})  |  Grade: {grade}",
-                title="Summary",
-                style=grade_style,
+                title="Summary",                                    # AI assisted
+                style=grade_style,                                  # AI assisted
             )
         )
     else:
@@ -549,14 +549,14 @@ def export_json(results: dict, filename: str) -> None:
 
 def export_html(results: dict, filename: str) -> None:
     """Generate a standalone, HTML-escaped report file."""
-    target = html.escape(str(results.get("target", "unknown")))
-    scanned_at = html.escape(str(results.get("scanned_at", "")))
-    summary = results.get("summary", {})
-    grade = html.escape(str(summary.get("grade", "?")))
-    raw_score = summary.get("risk_score", 0)
-    score = html.escape(str(raw_score))
-    sec_score = html.escape(str(summary.get("security_score", 100 - raw_score)))
-    level = html.escape(str(summary.get("risk_level", "")))
+    target = html.escape(str(results.get("target", "unknown")))             # AI assisted
+    scanned_at = html.escape(str(results.get("scanned_at", "")))            # AI assisted
+    summary = results.get("summary", {})                                    # AI assisted
+    grade = html.escape(str(summary.get("grade", "?")))                     # AI assisted
+    raw_score = summary.get("risk_score", 0)                                # AI assisted
+    score = html.escape(str(raw_score))                                     # AI assisted
+    sec_score = html.escape(str(summary.get("security_score", 100 - raw_score)))        # AI assisted
+    level = html.escape(str(summary.get("risk_level", "")))                             # AI assisted
 
     rows_html = ""
     for item in summary.get("findings", []):
@@ -570,10 +570,10 @@ def export_html(results: dict, filename: str) -> None:
         )
 
     if not rows_html:
-        rows_html = "<tr><td colspan='4'>No findings recorded.</td></tr>"
+        rows_html = "<tr><td colspan='4'>No findings recorded.</td></tr>"       # AI assisted
 
     document = f"""<!doctype html>
-<html lang="en">
+<html lang="en">                       
 <head>
   <meta charset="utf-8">
   <title>Security Report - {target}</title>

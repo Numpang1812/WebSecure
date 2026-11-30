@@ -24,38 +24,38 @@ try:
 except ImportError:
     HAS_BS4 = False
 
-logger = logging.getLogger("web_security_inspector")
+logger = logging.getLogger("web_security_inspector")                # AI assisted
 
 USER_AGENT = "WebSecurityInspector/1.0 (Academic Security Audit)"
 PROBE_DELAY_SECONDS = 0.08
 DANGEROUS_HTTP_METHODS = {"TRACE", "PUT", "DELETE", "CONNECT"}
 MAX_JS_BUNDLES_TO_SCAN = 5
 
-FRONTEND_SECRET_PATTERNS = [
-    ("AWS Access Key", "High", re.compile(r"\bAKIA[0-9A-Z]{16}\b")),
-    ("Stripe Secret Key", "High", re.compile(r"\bsk_(?:live|test)_[0-9a-zA-Z]{16,}\b")),
-    ("GitHub Token", "High", re.compile(r"\b(?:ghp_[0-9a-zA-Z]{36}|github_pat_[0-9a-zA-Z_]{22,})\b")),
-    ("Slack Token", "High", re.compile(r"\bxox[baprs]-[0-9a-zA-Z-]{10,}\b")),
-    ("OpenAI API Key", "High", re.compile(r"\bsk-(?:proj-)?[0-9a-zA-Z_-]{32,}\b")),
-    ("Private Key Block", "High", re.compile(r"-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----")),
+FRONTEND_SECRET_PATTERNS = [                                                                         # AI assisted           
+    ("AWS Access Key", "High", re.compile(r"\bAKIA[0-9A-Z]{16}\b")),                                 # AI assisted
+    ("Stripe Secret Key", "High", re.compile(r"\bsk_(?:live|test)_[0-9a-zA-Z]{16,}\b")),             # AI assisted
+    ("GitHub Token", "High", re.compile(r"\b(?:ghp_[0-9a-zA-Z]{36}|github_pat_[0-9a-zA-Z_]{22,})\b")),      # AI assisted
+    ("Slack Token", "High", re.compile(r"\bxox[baprs]-[0-9a-zA-Z-]{10,}\b")),                               # AI assisted
+    ("OpenAI API Key", "High", re.compile(r"\bsk-(?:proj-)?[0-9a-zA-Z_-]{32,}\b")),                         # AI assisted
+    ("Private Key Block", "High", re.compile(r"-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----")),        # AI assisted
     (
-        "Database URI with Credentials",
-        "High",
-        re.compile(r"\b(?:postgres(?:ql)?|mysql|mongodb(?:\+srv)?|redis)://[^:\s'\"`]+:[^@\s'\"`]+@[^\s'\"`]+"),
+        "Database URI with Credentials",                                                                            # AI assisted
+        "High",                                                                                                     # AI assisted
+        re.compile(r"\b(?:postgres(?:ql)?|mysql|mongodb(?:\+srv)?|redis)://[^:\s'\"`]+:[^@\s'\"`]+@[^\s'\"`]+"),    # AI assisted
     ),
     (
-        "Hardcoded Secret / Env Variable",
-        "High",
-        re.compile(
-            r"(?i)\b(?:SUPABASE_SERVICE_ROLE(?:_KEY)?|API_SECRET|CLIENT_SECRET|PRIVATE_KEY|JWT_SECRET|DB_PASSWORD|DATABASE_URL)\b\s*[:=]\s*['\"]([^'\"\s]{8,})['\"]"
-        ),
+        "Hardcoded Secret / Env Variable",          # AI assisted
+        "High",                                     # AI assisted
+        re.compile(                                 # AI assisted
+            r"(?i)\b(?:SUPABASE_SERVICE_ROLE(?:_KEY)?|API_SECRET|CLIENT_SECRET|PRIVATE_KEY|JWT_SECRET|DB_PASSWORD|DATABASE_URL)\b\s*[:=]\s*['\"]([^'\"\s]{8,})['\"]"    # AI assisted
+        ),                                          # AI assisted
     ),
-    ("Google / Firebase API Key", "Info", re.compile(r"\bAIza[0-9A-Za-z_-]{35}\b")),
+    ("Google / Firebase API Key", "Info", re.compile(r"\bAIza[0-9A-Za-z_-]{35}\b")),    # AI assisted
     (
-        "Frontend Public Env Secret Name",
-        "Low",
-        re.compile(
-            r"\b(?:NEXT_PUBLIC|VITE|REACT_APP)_[A-Z0-9_]*(?:SECRET|TOKEN|KEY|PASSWORD)[A-Z0-9_]*\b\s*[:=]\s*['\"]([^'\"\s]{6,})['\"]"
+        "Frontend Public Env Secret Name",          # AI assisted
+        "Low",                                      # AI assisted
+        re.compile(                                 # AI assisted
+            r"\b(?:NEXT_PUBLIC|VITE|REACT_APP)_[A-Z0-9_]*(?:SECRET|TOKEN|KEY|PASSWORD)[A-Z0-9_]*\b\s*[:=]\s*['\"]([^'\"\s]{6,})['\"]"   # AI assisted
         ),
     ),
 ]
@@ -80,7 +80,7 @@ DEFAULT_WORDLIST = [
 
 
 class _NoRedirectHandler(HTTPRedirectHandler):
-    def redirect_request(self, req, fp, code, msg, headers, newurl):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):    # AI assisted
         return None
 
 
@@ -96,12 +96,12 @@ class _SimpleFormParser(HTMLParser):
         attr_map = dict(attrs)
         if tag == "form":
             self._current_form = {
-                "action": attr_map.get("action", ""),
-                "method": attr_map.get("method", "GET").upper(),
-                "inputs": [],
+                "action": attr_map.get("action", ""),               # AI assisted
+                "method": attr_map.get("method", "GET").upper(),    # AI assisted
+                "inputs": [],                                       # AI assisted
             }
         elif tag in ("input", "textarea", "select") and self._current_form is not None:
-            name = attr_map.get("name")
+            name = attr_map.get("name")                             # AI assisted
             if name:
                 self._current_form["inputs"].append(
                     {"name": name, "type": attr_map.get("type", "text")}
@@ -190,8 +190,8 @@ def _single_http_request(
                 "final_url": resp.url,
             }
 
-    req = Request(url, headers=req_headers, method=method)
-    opener = build_opener(_NoRedirectHandler())
+    req = Request(url, headers=req_headers, method=method)      # AI assisted
+    opener = build_opener(_NoRedirectHandler())                 # AI assisted
     try:
         with opener.open(req, timeout=timeout) as resp:
             headers = dict(resp.headers.items())
@@ -208,9 +208,9 @@ def _single_http_request(
                 "text": body,
                 "final_url": resp.geturl(),
             }
-    except HTTPError as err:
-        headers = dict(err.headers.items()) if err.headers else {}
-        raw_cookies = err.headers.get_all("Set-Cookie") if err.headers else []
+    except HTTPError as err:                                                # AI assisted
+        headers = dict(err.headers.items()) if err.headers else {}          # AI assisted
+        raw_cookies = err.headers.get_all("Set-Cookie") if err.headers else []      # AI assisted
         return {
             "status_code": err.code,
             "headers": headers,
@@ -218,8 +218,8 @@ def _single_http_request(
             "text": "",
             "final_url": url,
         }
-    except URLError as err:
-        raise ConnectionError(str(err.reason)) from err
+    except URLError as err:                                         # AI assisted
+        raise ConnectionError(str(err.reason)) from err             # AI assisted
 
 
 def _http_get(
@@ -235,13 +235,13 @@ def _http_get(
     current_url = url
     current_method = method
 
-    for _ in range(max_redirects + 1):
-        resp = _single_http_request(
-            current_url,
-            timeout=timeout,
-            method=current_method,
-            extra_headers=extra_headers,
-            max_bytes=max_bytes,
+    for _ in range(max_redirects + 1):          # AI assisted
+        resp = _single_http_request(            # AI assisted
+            current_url,                        # AI assisted
+            timeout=timeout,                    # AI assisted
+            method=current_method,              # AI assisted
+            extra_headers=extra_headers,        # AI assisted
+            max_bytes=max_bytes,                # AI assisted
         )
         if not allow_redirects or resp["status_code"] not in (301, 302, 303, 307, 308):
             return resp
@@ -268,16 +268,16 @@ def _http_get(
 
 def check_security_headers(response: dict) -> dict:
     """Evaluate presence and basic configuration quality of OWASP security headers."""
-    headers_lower = {k.lower(): v for k, v in response.get("headers", {}).items()}
-    present = []
-    missing = []
-    weak = []
+    headers_lower = {k.lower(): v for k, v in response.get("headers", {}).items()}      # AI assisted
+    present = []        # AI assisted
+    missing = []        # AI assisted
+    weak = []           # AI assisted
 
     for header_name, purpose in SECURITY_HEADERS.items():
-        val = headers_lower.get(header_name.lower())
+        val = headers_lower.get(header_name.lower())        # AI assisted
         if val:
-            present.append({"header": header_name, "value": val, "purpose": purpose})
-            issue = _evaluate_header_quality(header_name, val)
+            present.append({"header": header_name, "value": val, "purpose": purpose})       # AI assisted
+            issue = _evaluate_header_quality(header_name, val)                              # AI assisted
             if issue:
                 weak.append({"header": header_name, "value": val, "issue": issue})
         else:
@@ -296,12 +296,12 @@ def _evaluate_header_quality(header_name: str, value: str) -> str | None:
     """Return a short warning string if a present security header is weakly configured."""
     val_lower = value.strip().lower()
 
-    if header_name == "Strict-Transport-Security":
-        match = re.search(r"max-age\s*=\s*(\d+)", val_lower)
-        if not match:
-            return "HSTS header is missing a valid max-age directive."
-        if int(match.group(1)) < 31536000:
-            return f"HSTS max-age ({match.group(1)}s) is shorter than 1 year (31536000s)."
+    if header_name == "Strict-Transport-Security":                                          # AI assisted
+        match = re.search(r"max-age\s*=\s*(\d+)", val_lower)                                # AI assisted
+        if not match:                                                                       # AI assisted
+            return "HSTS header is missing a valid max-age directive."                      # AI assisted
+        if int(match.group(1)) < 31536000:                                                  # AI assisted
+            return f"HSTS max-age ({match.group(1)}s) is shorter than 1 year (31536000s)."  # AI assisted
 
     elif header_name == "X-Content-Type-Options":
         if val_lower != "nosniff":
@@ -401,12 +401,12 @@ def _matches_sensitive_signature(path: str, body: str) -> bool:
     body_lower = body.lower()
     is_html_page = "<html" in body_lower or "<!doctype html" in body_lower
 
-    if path == "/.git/HEAD":
-        return "ref:" in body_lower and not is_html_page
-    if path == "/.env":
-        return "=" in body and not is_html_page
-    if path == "/backup.zip":
-        return body.startswith("PK") or (not is_html_page and len(body) > 0)
+    if path == "/.git/HEAD":                                        # AI assisted
+        return "ref:" in body_lower and not is_html_page            # AI assisted
+    if path == "/.env":                                             # AI assisted
+        return "=" in body and not is_html_page                     # AI assisted
+    if path == "/backup.zip":                                       # AI assisted        
+        return body.startswith("PK") or (not is_html_page and len(body) > 0)    # AI assisted
     return True
 
 
@@ -431,21 +431,21 @@ def scan_exposed_files(base_url: str, wordlist: list[str] | None = None) -> list
         time.sleep(PROBE_DELAY_SECONDS)
         target = urljoin(base_url, path)
         try:
-            resp = _http_get(target, timeout=4, allow_redirects=False, method="GET")
-            status = resp["status_code"]
-            body = resp.get("text", "")
-            logger.debug("Path probe %s -> HTTP %s (%d bytes)", path, status, len(body))
+            resp = _http_get(target, timeout=4, allow_redirects=False, method="GET")        # AI assisted
+            status = resp["status_code"]                                                    # AI assisted
+            body = resp.get("text", "")                                                     # AI assisted
+            logger.debug("Path probe %s -> HTTP %s (%d bytes)", path, status, len(body))    # AI assisted
 
             if status not in (200, 403):
                 continue
-            if _looks_like_soft_404(status, body, baseline_status, baseline_len):
-                logger.debug("Ignoring %s as soft-404 (matches baseline)", path)
+            if _looks_like_soft_404(status, body, baseline_status, baseline_len):   # AI assisted
+                logger.debug("Ignoring %s as soft-404 (matches baseline)", path)    # AI assisted
                 continue
 
-            risk = "info" if path in ("/robots.txt", "/.well-known/security.txt") else "medium"
-            if path in ("/.git/HEAD", "/.env", "/backup.zip") and status == 200:
-                if not _matches_sensitive_signature(path, body):
-                    logger.debug("Ignoring %s (200 OK did not match expected file signature)", path)
+            risk = "info" if path in ("/robots.txt", "/.well-known/security.txt") else "medium" # AI assisted
+            if path in ("/.git/HEAD", "/.env", "/backup.zip") and status == 200:                # AI assisted
+                if not _matches_sensitive_signature(path, body):                                # AI assisted
+                    logger.debug("Ignoring %s (200 OK did not match expected file signature)", path)    # AI assisted
                     continue
                 risk = "high"
 
@@ -474,9 +474,9 @@ def check_cors(url: str) -> dict:
             method="GET",
             extra_headers={"Origin": test_origin},
         )
-        headers_lower = {k.lower(): v.strip() for k, v in resp.get("headers", {}).items()}
-        acao = headers_lower.get("access-control-allow-origin", "")
-        acac = headers_lower.get("access-control-allow-credentials", "").lower() == "true"
+        headers_lower = {k.lower(): v.strip() for k, v in resp.get("headers", {}).items()}          # AI assisted
+        acao = headers_lower.get("access-control-allow-origin", "")                                 # AI assisted
+        acac = headers_lower.get("access-control-allow-credentials", "").lower() == "true"          # AI assisted
 
         issue = None
         severity = None
@@ -547,9 +547,9 @@ def check_mixed_content_and_sri(page_url: str, html_text: str) -> dict:
                         }
                     )
     else:
-        parser = _SimpleAssetParser()
-        parser.feed(html_text)
-        assets = parser.assets
+        parser = _SimpleAssetParser()       # AI assisted
+        parser.feed(html_text)              # AI assisted
+        assets = parser.assets              # AI assisted
 
     mixed_content = []
     missing_sri = []
@@ -603,18 +603,18 @@ def find_forms(html_text: str) -> list[dict]:
 def check_insecure_forms(page_url: str, forms: list[dict]) -> list[dict]:
     """Flag forms with password fields submitted via GET or over unencrypted HTTP."""
     issues = []
-    for form in forms:
-        has_password = any(inp.get("type", "").lower() == "password" for inp in form.get("inputs", []))
-        if not has_password:
+    for form in forms:                 # AI assisted
+        has_password = any(inp.get("type", "").lower() == "password" for inp in form.get("inputs", []))     # AI assisted
+        if not has_password:        # AI assisted
             continue
 
-        action_url = urljoin(page_url, form.get("action") or "")
-        method = (form.get("method") or "GET").upper()
-        reasons = []
-        if urlparse(action_url).scheme == "http":
-            reasons.append("submits password over unencrypted HTTP")
-        if method == "GET":
-            reasons.append("uses GET method (exposes password in URL/logs)")
+        action_url = urljoin(page_url, form.get("action") or "")        # AI assisted
+        method = (form.get("method") or "GET").upper()          # AI assisted
+        reasons = []            # AI assisted
+        if urlparse(action_url).scheme == "http":       # AI assisted
+            reasons.append("submits password over unencrypted HTTP")    # AI assisted
+        if method == "GET":                                             # AI assisted
+            reasons.append("uses GET method (exposes password in URL/logs)")    # AI assisted
 
         if reasons:
             issues.append(
@@ -638,28 +638,28 @@ def test_reflected_input(base_url: str, forms: list[dict]) -> dict:
     for form in forms[:3]:
         if form.get("method") != "GET" or not form.get("inputs"):
             continue
-        params = {inp["name"]: canary for inp in form["inputs"][:4]}
-        target = urljoin(base_url, form.get("action") or "")
-        separator = "&" if "?" in target else "?"
-        probe_url = f"{target}{separator}{urlencode(params)}"
-        try:
-            time.sleep(PROBE_DELAY_SECONDS)
-            resp = _http_get(probe_url, timeout=5, allow_redirects=True)
-            if canary in resp.get("text", ""):
-                reflected.append(
-                    {
-                        "action": form.get("action") or "/",
-                        "fields": list(params.keys()),
-                        "note": "Harmless canary echoed in response body (review output encoding).",
+        params = {inp["name"]: canary for inp in form["inputs"][:4]}        # AI assisted
+        target = urljoin(base_url, form.get("action") or "")                # AI assisted
+        separator = "&" if "?" in target else "?"                           # AI assisted
+        probe_url = f"{target}{separator}{urlencode(params)}"               # AI assisted
+        try:                                                                # AI assisted
+            time.sleep(PROBE_DELAY_SECONDS)                                 # AI assisted
+            resp = _http_get(probe_url, timeout=5, allow_redirects=True)    # AI assisted
+            if canary in resp.get("text", ""):                              # AI assisted
+                reflected.append(                                           # AI assisted
+                    {                                                       # AI assisted
+                        "action": form.get("action") or "/",                # AI assisted
+                        "fields": list(params.keys()),                      # AI assisted
+                        "note": "Harmless canary echoed in response body (review output encoding).",    # AI assisted
                     }
                 )
-        except Exception as exc:
-            logger.debug("Reflection probe error on %s: %s", probe_url, exc)
+        except Exception as exc:        # AI assisted
+            logger.debug("Reflection probe error on %s: %s", probe_url, exc)        # AI assisted
 
     return {
-        "canary": canary,
-        "forms_tested": min(len([f for f in forms if f.get("method") == "GET"]), 3),
-        "reflections": reflected,
+        "canary": canary,                                                              # AI assisted
+        "forms_tested": min(len([f for f in forms if f.get("method") == "GET"]), 3),   # AI assisted
+        "reflections": reflected,                                                      # AI assisted
     }
 
 
@@ -721,11 +721,11 @@ def _fetch_same_origin_scripts(page_url: str, html_text: str, max_scripts: int =
     return bundles
 
 
-def scan_frontend_secrets(page_url: str, html_text: str, js_bundles: list[dict] | None = None) -> list[dict]:
-    """Scan HTML and same-origin JS bundles for hardcoded API keys, tokens, and env leaks."""
-    sources = [{"source": page_url, "text": html_text or ""}]
-    if js_bundles:
-        sources.extend(js_bundles)
+def scan_frontend_secrets(page_url: str, html_text: str, js_bundles: list[dict] | None = None) -> list[dict]:   # AI assisted
+    """Scan HTML and same-origin JS bundles for hardcoded API keys, tokens, and env leaks."""                   # AI assisted
+    sources = [{"source": page_url, "text": html_text or ""}]                               # AI assisted
+    if js_bundles:                                      # AI assisted
+        sources.extend(js_bundles)                      # AI assisted
 
     findings = []
     seen = set()
@@ -734,15 +734,15 @@ def scan_frontend_secrets(page_url: str, html_text: str, js_bundles: list[dict] 
         content = item.get("text", "")
         if not content:
             continue
-        for label, severity, pattern in FRONTEND_SECRET_PATTERNS:
-            for match in pattern.finditer(content):
-                raw_val = match.group(1) if match.lastindex else match.group(0)
-                masked = _mask_secret(raw_val)
-                dedup_key = (label, masked)
-                if dedup_key in seen:
-                    continue
-                seen.add(dedup_key)
-                findings.append(
+        for label, severity, pattern in FRONTEND_SECRET_PATTERNS:                   # AI assisted
+            for match in pattern.finditer(content):                                 # AI assisted
+                raw_val = match.group(1) if match.lastindex else match.group(0)     # AI assisted
+                masked = _mask_secret(raw_val)                                      # AI assisted
+                dedup_key = (label, masked)                                         # AI assisted
+                if dedup_key in seen:                                               # AI assisted
+                    continue                                                        # AI assisted
+                seen.add(dedup_key)                                                 # AI assisted
+                findings.append(                                                    # AI assisted
                     {
                         "type": label,
                         "severity": severity,
@@ -800,9 +800,9 @@ def scan_frontend_ai_pitfalls(
         )
 
     # 2. Wildcard window.postMessage(..., '*')
-    postmsg_pattern = re.compile(r"""\.postMessage\s*\([^;\n]{1,120},\s*['"]\*['"]\s*\)""")
-    if any(postmsg_pattern.search(src.get("text", "")) for src in all_sources):
-        pitfalls.append(
+    postmsg_pattern = re.compile(r"""\.postMessage\s*\([^;\n]{1,120},\s*['"]\*['"]\s*\)""")             # AI assisted
+    if any(postmsg_pattern.search(src.get("text", "")) for src in all_sources):                         # AI assisted
+        pitfalls.append(                                                                                # AI assisted
             {
                 "type": "Wildcard postMessage",
                 "severity": "Medium",
@@ -812,14 +812,14 @@ def scan_frontend_ai_pitfalls(
         )
 
     # 3. Dangerous DOM XSS sinks inside inline HTML <script> tags
-    inline_js = _extract_inline_scripts(html_body)
-    sink_checks = [
-        ("dangerouslySetInnerHTML", re.compile(r"\bdangerouslySetInnerHTML\b")),
-        ("eval()", re.compile(r"\beval\s*\(")),
-        ("document.write()", re.compile(r"\bdocument\.write\s*\(")),
-        ("innerHTML assignment", re.compile(r"\.innerHTML\s*=")),
+    inline_js = _extract_inline_scripts(html_body)              # AI assisted
+    sink_checks = [                                             # AI assisted
+        ("dangerouslySetInnerHTML", re.compile(r"\bdangerouslySetInnerHTML\b")),    # AI assisted
+        ("eval()", re.compile(r"\beval\s*\(")),                                     # AI assisted
+        ("document.write()", re.compile(r"\bdocument\.write\s*\(")),                # AI assisted
+        ("innerHTML assignment", re.compile(r"\.innerHTML\s*=")),                   # AI assisted
     ]
-    found_sinks = [name for name, rx in sink_checks if rx.search(inline_js)]
+    found_sinks = [name for name, rx in sink_checks if rx.search(inline_js)]        # AI assisted
     if found_sinks:
         pitfalls.append(
             {
@@ -831,12 +831,12 @@ def scan_frontend_ai_pitfalls(
         )
 
     # 4. Leftover localhost / 127.0.0.1 API URLs in production code
-    local_url_pattern = re.compile(r"""https?://(?:localhost|127\.0\.0\.1):\d{2,5}""")
-    local_hits = []
-    for src in all_sources:
-        for match in local_url_pattern.finditer(src.get("text", "")):
-            if match.group(0) not in local_hits:
-                local_hits.append(match.group(0))
+    local_url_pattern = re.compile(r"""https?://(?:localhost|127\.0\.0\.1):\d{2,5}""")      # AI assisted
+    local_hits = []                                                                         # AI assisted
+    for src in all_sources:                                                                 # AI assisted
+        for match in local_url_pattern.finditer(src.get("text", "")):                       # AI assisted
+            if match.group(0) not in local_hits:                                            # AI assisted
+                local_hits.append(match.group(0))                                           # AI assisted
     if local_hits:
         pitfalls.append(
             {

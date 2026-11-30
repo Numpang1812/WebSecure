@@ -17,17 +17,17 @@ DISCLAIMER = (
 )
 
 
-def run_single_scan(
-    raw_target: str,
-    port_override: int | None = None,
-    enable_ports: bool = False,
-    use_syn: bool = False,
-) -> dict:
-    """Validate target and execute SSL, HTTP/frontend, and optional port inspection modules."""
-    parsed = validate_url(raw_target, port_override=port_override)
-    allowed, reason = is_public_target(parsed["hostname"])
-    if not allowed:
-        raise ValueError(reason)
+def run_single_scan(                                # AI assisted
+    raw_target: str,                                # AI assisted
+    port_override: int | None = None,               # AI assisted
+    enable_ports: bool = False,                     # AI assisted
+    use_syn: bool = False,                          # AI assisted
+) -> dict:                                          # AI assisted
+    """Validate target and execute SSL, HTTP/frontend, and optional port inspection modules."""     # AI assisted
+    parsed = validate_url(raw_target, port_override=port_override)                                  # AI assisted
+    allowed, reason = is_public_target(parsed["hostname"])                                          # AI assisted
+    if not allowed:                                         # AI assisted
+        raise ValueError(reason)                            # AI assisted
 
     ssl_result = inspect_ssl(parsed["hostname"], port=parsed["port"]) if parsed["scheme"] == "https" else {
         "available": False,
@@ -53,32 +53,32 @@ def run_single_scan(
     return combined
 
 
-def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(
-        description="Web Security Inspector: SSL/TLS certificate & basic HTTP vulnerability scanner."
-    )
-    parser.add_argument("target", nargs="?", help="Target URL or domain (e.g. example.com)")
-    parser.add_argument("-p", "--port", type=int, default=None, help="Optional custom port (default: 443)")
-    parser.add_argument("-f", "--file", help="Path to a text file containing one domain per line")
-    parser.add_argument("--json", dest="json_out", help="Export scan report to a JSON file")
-    parser.add_argument("--html", dest="html_out", help="Export scan report to an HTML file")
-    parser.add_argument(
+def build_parser() -> argparse.ArgumentParser:                                                                      # AI assisted
+    parser = argparse.ArgumentParser(                                                                               # AI assisted
+        description="Web Security Inspector: SSL/TLS certificate & basic HTTP vulnerability scanner."               # AI assisted
+    )                                                                                                               # AI assisted
+    parser.add_argument("target", nargs="?", help="Target URL or domain (e.g. example.com)")                        # AI assisted
+    parser.add_argument("-p", "--port", type=int, default=None, help="Optional custom port (default: 443)")         # AI assisted
+    parser.add_argument("-f", "--file", help="Path to a text file containing one domain per line")                  # AI assisted
+    parser.add_argument("--json", dest="json_out", help="Export scan report to a JSON file")                        # AI assisted
+    parser.add_argument("--html", dest="html_out", help="Export scan report to an HTML file")                       # AI assisted
+    parser.add_argument(                                                                                            # AI assisted
         "--compare",
         nargs=2,
         metavar=("OLD_JSON", "NEW_JSON"),
         help="Compare two previously exported JSON scan reports",
     )
-    parser.add_argument(
+    parser.add_argument(                                                                                            # AI assisted
         "--ports",
         action="store_true",
         help="Scan common web/DB/admin ports (uses Nmap if installed, else Python socket)",
     )
-    parser.add_argument(
+    parser.add_argument(                                                                                            # AI assisted
         "--syn",
         action="store_true",
         help="Use Scapy raw TCP SYN packets for port scan (implies --ports; requires Admin + Npcap)",
     )
-    parser.add_argument("-v", "--verbose", action="store_true", help="Enable debug logging")
+    parser.add_argument("-v", "--verbose", action="store_true", help="Enable debug logging")                        # AI assisted
     return parser
 
 
