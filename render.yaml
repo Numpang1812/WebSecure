@@ -1,0 +1,11 @@
+services:
+  - type: web
+    name: websecure
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: python app.py
+    healthCheckPath: /api/status
+    envVars:
+      - key: WEBSECURE_HOSTED
+        value: "1"

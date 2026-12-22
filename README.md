@@ -57,7 +57,20 @@ Enter a website you own or have permission to test, confirm permission, and star
 
 For suspicious links, the interface links to VirusTotal. WebSecure does not currently include a malicious-link reputation database, and its website scan should not be used as a malicious-site verdict. The external service has its own privacy policies; do not submit private or sensitive links without considering those policies.
 
-The local server is intended for use on your own computer, not for public deployment.
+By default the server listens only on your computer. The hosted mode below uses a separate scan worker and limits outbound connections to public addresses on standard web ports.
+
+### Host the full app on Render
+
+`render.yaml` configures a Python web service that serves both the interface and the scanner. To deploy:
+
+1. Push the latest changes to your GitHub repository.
+2. In the Render dashboard, create a **Blueprint** and connect the WebSecure repository.
+3. Review the proposed service and create it. Render installs the dependencies and starts the app using `render.yaml`.
+4. Open the resulting `onrender.com` URL. Scans run on the Render server; the GitHub Pages URL remains a static preview.
+
+The example uses Render's free plan. It may spin down when idle, has usage limits, and Render may suspend free services that generate unusually high outbound traffic. Check Render's current pricing and limits before deployment. The app permits one hosted scan at a time and pauses briefly between scans. These in-process limits are intended for a small, single-instance deployment; they are not a substitute for authentication, distributed rate limiting, network egress controls, or operational monitoring on a public production service. A scan times out after four minutes. The service supports only public destinations on ports 80 and 443.
+
+Render sets `RENDER_EXTERNAL_URL` and `PORT` automatically. For another host, set `WEBSECURE_HOSTED=1`, `WEBSECURE_PUBLIC_ORIGIN` to the exact public HTTPS origin, and `PORT` to the assigned listening port. Hosted mode deliberately rejects requests from other origins.
 
 ### GitHub Pages preview
 

@@ -8,9 +8,11 @@ const scanButton = form.querySelector('button');
 async function checkScanner() {
   try {
     const response = await fetch('./api/status', { cache: 'no-store' });
-    if (!response.ok || (await response.json()).scanner !== 'available') throw new Error('Unavailable');
-    document.querySelector('#workspace-label').textContent = 'LOCAL WORKSPACE';
-    document.querySelector('#scanner-note').textContent = 'Checks run from your local device.';
+    if (!response.ok) throw new Error('Unavailable');
+    const status = await response.json();
+    if (status.scanner !== 'available') throw new Error('Unavailable');
+    document.querySelector('#workspace-label').textContent = status.mode === 'hosted' ? 'ONLINE WORKSPACE' : 'LOCAL WORKSPACE';
+    document.querySelector('#scanner-note').textContent = status.mode === 'hosted' ? 'Checks run on the WebSecure server.' : 'Checks run from your local device.';
     scanButton.disabled = false;
     scanButton.querySelector('span').textContent = 'Start website scan';
   } catch {
