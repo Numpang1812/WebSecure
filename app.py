@@ -12,7 +12,7 @@ from main import run_single_scan
 
 ROOT = Path(__file__).resolve().parent
 ASSETS = {
-    "/": (ROOT / "static" / "index.html", "text/html; charset=utf-8"),
+    "/": (ROOT / "index.html", "text/html; charset=utf-8"),
     "/static/style.css": (ROOT / "static" / "style.css", "text/css; charset=utf-8"),
     "/static/app.js": (ROOT / "static" / "app.js", "text/javascript; charset=utf-8"),
 }
@@ -32,6 +32,9 @@ class Handler(BaseHTTPRequestHandler):
         self.send_body(status, json.dumps(data).encode("utf-8"), "application/json; charset=utf-8")
 
     def do_GET(self):
+        if self.path == "/api/status":
+            self.send_json(200, {"scanner": "available"})
+            return
         asset = ASSETS.get(urlsplit(self.path).path)
         if not asset:
             self.send_error(404)

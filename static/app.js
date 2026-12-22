@@ -3,6 +3,24 @@ const statusBox = document.querySelector('#scan-status');
 const results = document.querySelector('#results');
 const findings = document.querySelector('#findings');
 let latestResult = null;
+const scanButton = form.querySelector('button');
+
+async function checkScanner() {
+  try {
+    const response = await fetch('./api/status', { cache: 'no-store' });
+    if (!response.ok || (await response.json()).scanner !== 'available') throw new Error('Unavailable');
+    document.querySelector('#workspace-label').textContent = 'LOCAL WORKSPACE';
+    document.querySelector('#scanner-note').textContent = 'Checks run from your local device.';
+    scanButton.disabled = false;
+    scanButton.querySelector('span').textContent = 'Start website scan';
+  } catch {
+    document.querySelector('#workspace-label').textContent = 'FRONTEND PREVIEW';
+    document.querySelector('#scanner-note').textContent = 'Website scans need the Python app. Run WebSecure locally to use the scanner.';
+    scanButton.querySelector('span').textContent = 'Scanner unavailable here';
+  }
+}
+
+checkScanner();
 
 function element(tag, className, text) {
   const node = document.createElement(tag);
@@ -51,7 +69,7 @@ form.addEventListener('submit', async (event) => {
   statusBox.textContent = 'Your scan is running. This can take a few minutes, so feel free to stay on this page.';
   results.hidden = true;
   try {
-    const response = await fetch('/api/scan', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ target: document.querySelector('#website').value.trim(), authorized: document.querySelector('#authorized').checked }) });
+    const response = await fetch('./api/scan', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ target: document.querySelector('#website').value.trim(), authorized: document.querySelector('#authorized').checked }) });
     const data = await response.json();
     if (!response.ok) throw new Error(data.error || 'Something went wrong. Please try again.');
     statusBox.hidden = true;

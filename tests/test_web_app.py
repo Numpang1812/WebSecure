@@ -36,6 +36,16 @@ class WebAppTests(unittest.TestCase):
         status, body = self.request("GET", "/")
         self.assertEqual(status, 200)
         self.assertIn(b"Check my website", body)
+        self.assertIn(b'./static/style.css', body)
+        self.assertIn(b'./static/app.js', body)
+
+    def test_scanner_status_and_static_assets_are_served(self):
+        status, body = self.request("GET", "/api/status")
+        self.assertEqual(status, 200)
+        self.assertEqual(json.loads(body), {"scanner": "available"})
+        for path in ("/static/style.css", "/static/app.js"):
+            with self.subTest(path=path):
+                self.assertEqual(self.request("GET", path)[0], 200)
 
     @patch("app.run_single_scan")
     def test_scan_requires_permission(self, scan):

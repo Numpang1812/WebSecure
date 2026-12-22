@@ -59,6 +59,12 @@ For suspicious links, the interface links to VirusTotal. WebSecure does not curr
 
 The local server is intended for use on your own computer, not for public deployment.
 
+### GitHub Pages preview
+
+GitHub Pages can publish the static interface from `main` and the repository root. In the repository's **Settings → Pages**, choose **Deploy from a branch**, select **main** and **/(root)**, and save. Once deployed, the project site is available at `https://<username>.github.io/<repository>/`.
+
+GitHub Pages cannot run Python, so this published interface is a preview: the website scan button is disabled there. To run actual scans, follow the local web interface instructions above. The VirusTotal link remains available in the preview.
+
 ### Command line
 
 ```powershell
