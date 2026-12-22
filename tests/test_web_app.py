@@ -1,0 +1,61 @@
+"""Offline checks for the local web interface."""
+
+import json
+import threading
+import unittest
+from http.client import HTTPConnection
+from http.server import ThreadingHTTPServer
+from unittest.mock import patch
+
+from app import Handler
+
+
+class WebAppTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        cls.thread = threading.Thread(target=cls.server.serve_forever, daemon=True)
+        cls.thread.start()
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.server.shutdown()
+        cls.server.server_close()
+        cls.thread.join()
+
+    def request(self, method, path, data=None, origin="http://127.0.0.1:8000"):
+        connection = HTTPConnection("127.0.0.1", self.server.server_port, timeout=5)
+        headers = {"Host": "127.0.0.1:8000", "Origin": origin, "Content-Type": "application/json"}
+        connection.request(method, path, json.dumps(data) if data is not None else None, headers)
+        response = connection.getresponse()
+        body = response.read()
+        connection.close()
+        return response.status, body
+
+    def test_home_page_is_served(self):
+        status, body = self.request("GET", "/")
+        self.assertEqual(status, 200)
+        self.assertIn(b"Check my website", body)
+
+    @patch("app.run_single_scan")
+    def test_scan_requires_permission(self, scan):
+        status, _ = self.request("POST", "/api/scan", {"target": "example.com", "authorized": False})
+        self.assertEqual(status, 400)
+        scan.assert_not_called()
+
+    @patch("app.run_single_scan", return_value={"target": "https://example.com/", "summary": {"grade": "A"}})
+    def test_scan_returns_scanner_results(self, scan):
+        status, body = self.request("POST", "/api/scan", {"target": "example.com", "authorized": True})
+        self.assertEqual(status, 200)
+        self.assertEqual(json.loads(body)["summary"]["grade"], "A")
+        scan.assert_called_once_with("example.com")
+
+    @patch("app.run_single_scan")
+    def test_cross_origin_scan_is_rejected(self, scan):
+        status, _ = self.request("POST", "/api/scan", {"target": "example.com", "authorized": True}, "https://example.com")
+        self.assertEqual(status, 403)
+        scan.assert_not_called()
+
+
+if __name__ == "__main__":
+    unittest.main()

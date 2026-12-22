@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#171629">
+  <title>WebSecure — A little more peace of mind online</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/static/style.css">
+  <script src="/static/app.js" defer></script>
+</head>
+<body>
+  <svg class="icon-defs" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="shield" viewBox="0 0 24 24"><path d="M12 2.5 20 5.7v5.5c0 5-3.4 8.3-8 10.3-4.6-2-8-5.3-8-10.3V5.7L12 2.5Z"/><path d="m8.8 11.8 2.2 2.2 4.5-4.6"/></symbol>
+    <symbol id="grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></symbol>
+    <symbol id="search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/></symbol>
+    <symbol id="link" viewBox="0 0 24 24"><path d="M10 13.8a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.6l-1.7 1.7M14 10.2a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.6l1.7-1.7"/></symbol>
+    <symbol id="arrow" viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6"/></symbol>
+    <symbol id="globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a15 15 0 0 1 0 18 15 15 0 0 1 0-18Z"/></symbol>
+    <symbol id="lock" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 4v3"/></symbol>
+    <symbol id="spark" viewBox="0 0 24 24"><path d="m12 2 1.8 6.2L20 10l-6.2 1.8L12 18l-1.8-6.2L4 10l6.2-1.8L12 2Zm6 13 .8 2.2L21 18l-2.2.8L18 21l-.8-2.2L15 18l2.2-.8L18 15Z"/></symbol>
+  </svg>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <a class="brand" href="/" aria-label="WebSecure home"><span class="brand-mark"><svg><use href="#shield"/></svg></span><span>web<span class="brand-accent">secure</span><small>YOUR WEB, SAFER.</small></span></a>
+      <div class="nav-label">WORKSPACE</div>
+      <nav aria-label="Main navigation">
+        <a class="nav-link active" href="#overview"><svg><use href="#grid"/></svg> Overview <span class="nav-dot"></span></a>
+        <a class="nav-link" href="#scan"><svg><use href="#search"/></svg> Website scan</a>
+        <a class="nav-link" href="#link-check"><svg><use href="#link"/></svg> Check a link</a>
+      </nav>
+      <div class="sidebar-bottom"><div class="side-icon"><svg><use href="#spark"/></svg></div><strong>Security, made simpler.</strong><p>Little checks can make a big difference.</p><a href="#how-it-works">See how it works <span>↗</span></a></div>
+      <div class="sidebar-footer"><span class="status-dot"></span> Your security companion <span>✦</span></div>
+    </aside>
+
+    <main id="overview" class="main">
+      <header class="topbar"><div class="breadcrumb">Workspace <span>/</span> <strong>Overview</strong></div><div class="top-right"><span class="local-badge"><span></span> LOCAL WORKSPACE</span><span class="avatar">W</span></div></header>
+      <div class="content">
+        <div class="welcome"><div><div class="eyebrow"><span></span> YOUR SECURITY WORKSPACE</div><h1>A little more peace<br class="desktop-break"> of mind online<span>.</span></h1><p>Whether it’s your website or a link you’re unsure about, start here.</p></div><div class="welcome-stamp"><svg><use href="#shield"/></svg><span>MADE FOR A<br>SAFER WEB</span></div></div>
+
+        <div class="section-heading"><div><span class="section-kicker">LET’S GET STARTED</span><h2>What would you like to do?</h2></div><span class="section-note">Choose a check to get started <span>↘</span></span></div>
+        <div class="action-grid">
+          <section class="action-card scan-card" id="scan" aria-labelledby="scan-title">
+            <div class="card-top"><div class="icon-box purple"><svg><use href="#globe"/></svg></div><span class="card-number">01 / WEBSITE</span></div>
+            <h3 id="scan-title">Check my website</h3><p>Get a clearer picture of your website’s security, with practical steps to improve it.</p>
+            <form id="scan-form"><label for="website">YOUR WEBSITE ADDRESS</label><div class="input-wrap"><svg><use href="#globe"/></svg><input id="website" name="website" type="text" placeholder="e.g. yourwebsite.com" autocomplete="url" required></div><label class="permission"><input id="authorized" type="checkbox" required><span>I own this website or have permission to test it.</span></label><button class="primary-button" type="submit"><span>Start website scan</span><svg><use href="#arrow"/></svg></button></form>
+            <div class="card-foot"><svg><use href="#lock"/></svg> Checks run from your local device</div>
+          </section>
+          <section class="action-card link-card" id="link-check" aria-labelledby="link-title">
+            <div class="card-top"><div class="icon-box peach"><svg><use href="#link"/></svg></div><span class="card-number">02 / LINK</span></div>
+            <h3 id="link-title">Check a suspicious link</h3><p>Not sure about a link you received? Check its reputation before you visit.</p>
+            <div class="link-info"><div class="info-icon">i</div><div><strong>Use a link reputation service</strong><p>WebSecure doesn’t have a reputation database yet. VirusTotal can check a link against multiple security vendors.</p></div></div>
+            <a class="secondary-button" href="https://www.virustotal.com/gui/home/url" target="_blank" rel="noopener noreferrer"><span>Open VirusTotal</span><span aria-hidden="true">↗</span></a>
+            <div class="card-foot">Opens a third-party service in a new tab</div>
+          </section>
+        </div>
+
+        <section id="results" class="results" hidden aria-live="polite"><div class="result-header"><div><span class="section-kicker">YOUR RESULTS</span><h2>Website scan results</h2><p id="result-target"></p></div><button id="download" class="download-button" type="button">↓ &nbsp; Download report</button></div><div id="result-summary" class="result-summary"></div><div id="result-message" class="result-message"></div><div id="findings" class="findings"></div></section>
+        <div id="scan-status" class="scan-status" role="status" aria-live="polite" hidden></div>
+
+        <section class="how-section" id="how-it-works"><div class="section-heading"><div><span class="section-kicker">A LITTLE CLARITY GOES A LONG WAY</span><h2>Good to know</h2></div><span class="section-note">The basics, without the jargon <span>✳</span></span></div><div class="feature-grid"><article><div class="feature-icon lavender"><svg><use href="#lock"/></svg></div><div><h4>Check your protection</h4><p>See if your website uses HTTPS and has a valid security certificate.</p></div></article><article><div class="feature-icon mint"><svg><use href="#search"/></svg></div><div><h4>Find things to improve</h4><p>Spot common security settings that may need your attention.</p></div></article><article><div class="feature-icon yellow"><svg><use href="#spark"/></svg></div><div><h4>Know your next step</h4><p>Get useful recommendations to share with your website team.</p></div></article></div></section>
+        <footer><span>© WebSecure <span class="footer-sep">/</span> Making the web a little safer.</span><span>BUILT FOR PEACE OF MIND <span>✦</span></span></footer>
+      </div>
+    </main>
+  </div>
+</body>
+</html>

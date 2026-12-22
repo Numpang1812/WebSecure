@@ -45,6 +45,22 @@ A Python CLI security auditing tool that inspects SSL/TLS certificates, HTTP sec
 
 ## Usage Examples
 
+### Web interface
+
+Start the local interface and open **http://127.0.0.1:8000** in your browser:
+
+```powershell
+.\.venv\Scripts\python.exe app.py
+```
+
+Enter a website you own or have permission to test, confirm permission, and start the scan. Results include the existing scanner's security score and recommendations, and can be downloaded as JSON. The interface runs locally and uses the same Python dependencies as the CLI. It does not run the optional port scan.
+
+For suspicious links, the interface links to VirusTotal. WebSecure does not currently include a malicious-link reputation database, and its website scan should not be used as a malicious-site verdict. The external service has its own privacy policies; do not submit private or sensitive links without considering those policies.
+
+The local server is intended for use on your own computer, not for public deployment.
+
+### Command line
+
 ```powershell
 # Basic scan (SSL + Web + Frontend checks)
 .\.venv\Scripts\python.exe main.py example.com
